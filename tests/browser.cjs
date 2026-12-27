@@ -36,8 +36,8 @@ const assert = require('node:assert/strict');
     await page.keyboard.press('h');
     await page.waitForFunction(()=>blend===1);
     await page.addStyleTag({content:'aside{display:none}'});
-    await page.screenshot({path:'Cayo.png'});
-    for (let i=1;i<=5;i++){
+    await page.screenshot({path:'Beach.png'});
+    for (let i=1;i<=2;i++){
       await page.keyboard.press('Digit'+(i+1));
       const ok=await page.evaluate(i=>{
         draw(0);
@@ -52,6 +52,25 @@ const assert = require('node:assert/strict');
     assert.ok(await page.evaluate(()=>items.length===11 && target.at(10,480)>180));
     await page.keyboard.press('Space');
     assert.equal(await page.evaluate(()=>raf),0);
+    await page.click('#openPanel');
+    await page.selectOption('#themePick',{index:0});
+    await page.selectOption('#finish',{index:1});
+    await page.click('[data-kind=time]');
+    await page.selectOption('#shape','circle');
+    const card=page.locator('.widget').first();
+    const b=await card.boundingBox();
+    assert.ok(Math.abs(b.width-b.height)<1);
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+    await page.mouse.down();await page.mouse.move(222,255,{steps:4});await page.mouse.up();
+    assert.ok(await page.evaluate(()=>ink && widgets[0].x<.4 && target.at(widgets[0].x*W,widgets[0].y*1000)<-45));
+    for (const kind of ['dial','date','note'])await page.click('[data-kind='+kind+']');
+    await page.fill('#memo','<img> یادداشت');
+    assert.equal(await page.locator('.widget img').count(),0);
+    await page.click('#save');
+    await page.reload();await page.waitForFunction(()=>ready);
+    assert.ok(await page.evaluate(()=>widgets.length===4 && ink && widgets[0].shape==='circle'));
+    await page.click('#openPanel');await page.click('#remove');await page.click('#cancel');
+    assert.equal(await page.locator('.widget').count(),4);
     // Stand in for the Windows host to exercise normalized layout and pause messages.
     await page.addInitScript(()=>{
       window.chrome ??= {};
@@ -67,6 +86,25 @@ const assert = require('node:assert/strict');
       send({type:'state',paused:true,fps:30});
     });
     assert.ok(await page.evaluate(()=>theme===2 && target.at(.725*W,535)<-50 && !raf && rate===30));
+    await page.evaluate(()=>{
+      const send=data=>chrome.webview.dispatchEvent(new MessageEvent('message',{data}));
+      send({type:'settings',index:1,layout:1,style:0,widgets:[{kind:'dial',shape:'circle',x:.3,y:.4}]});
+    });
+    assert.ok(await page.evaluate(()=>theme===1 && target.at(W*.3,400)<-45 && !raf));
+    assert.equal(await page.locator('.widget svg').count(),1);
+    assert.equal(await page.locator('#panel').isVisible(),false);
+    await page.goto(url+'?editor=1&aspect=2');
+    await page.waitForFunction(()=>window.notice?.type==='ready');
+    await page.evaluate(()=>{
+      const send=data=>chrome.webview.dispatchEvent(new MessageEvent('message',{data}));
+      send({type:'settings',index:1,layout:1,style:0,widgets:[]});
+      send({type:'layout',icons:[[.05,.05,.05,.1]]});
+    });
+    assert.equal(await folders.count(),1);
+    await page.click('[data-kind=date]');
+    await page.selectOption('#persian',{index:1});
+    await page.click('#save');
+    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===1 && notice.widgets[0].persian));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

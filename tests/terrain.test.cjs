@@ -43,3 +43,19 @@ test('corner layout creates three separate beaches with open water on the left',
   assert.ok(terrain(width,[],true).data.every(x=>x>0));
   assert.ok(terrain(width,icons,false).at(15,480)<0);
 });
+
+test('round widgets preserve their silhouette and adjustable surround',()=>{
+  const base={x:730,y:200,w:260,h:260,pad:70};
+  const square=terrain(1800,[base],true);
+  const circle=terrain(1800,[{...base,radius:130}],true);
+  const wide=terrain(1800,[{...base,radius:130,pad:128}],true);
+  assert.ok(square.at(710,180)<circle.at(710,180)-20);
+  assert.ok(circle.at(860,330)<-55);
+  assert.ok(wide.at(680,330)<circle.at(680,330)-40);
+  assert.ok(terrain(1800,[],true).at(860,330)>300);
+});
+test('right coast follows the same shape mirrored across the screen',()=>{
+  const right=new Function(terrainScript+';rightBank=true;return terrain')();
+  const a=terrain(1800,[]),b=right(1800,[]);
+  for(let y=0;y<1000;y+=50)assert.ok(Math.abs(a.at(132,y)-b.at(1668,y))<.01);
+});

@@ -1,40 +1,31 @@
-# Desklive · 0.2 preview
+# Desklive 0.3 preview
 
-An original, procedural live wallpaper prototype for the primary Windows display. Drop a desktop icon in the lagoon to grow an island. Nearby icons share a beach. The scene uses WebGL 2 for the coastline, foam, sea floor, sun and water, and Canvas 2D for the palms, boat, fish and birds. All artwork is drawn at runtime.
+A live, procedural wallpaper for the primary Windows display. Nearby icons and widgets share sand or a cloud. Drop a folder in open water to grow an island. The WebGL 2 surface and Canvas artwork are generated locally without downloads.
 
-## Six adaptive scenes
+## Get started
 
-Choose **Theme** in the Windows tray menu. The selection is saved in %LOCALAPPDATA%/Desklive/theme.txt. In the interactive demo, use the top-right menu or keys 1–6.
+1. Download **Desklive-win-x64.zip** from [Releases](https://github.com/maboox/desklive/releases). Exit any previous version using its tray menu. Extract the entire new ZIP to its own folder and run **Desklive.exe**. This unsigned preview needs Windows x64, Explorer, Microsoft Edge WebView2 Runtime and WebGL 2.
+2. Double-click the tray icon or select **Widgets & appearance**. The editor uses generic folder markers to show actual icon positions. Choose a scene, add widgets, drag them in the preview, and select **Apply to desktop**. Cancel discards unsaved changes.
+3. Right-click the tray icon to switch themes, choose a shoreline, pause, limit to 30 FPS or exit. The app does not change Windows startup, move files, or permanently set the system wallpaper.
 
-| Key | Theme | Details |
-| --- | --- | --- |
-| 1 | Cayo | Palm crowns sway in gusts over soft shadows. Twin breakers roll up the beach as a sailboat rocks. |
-| 2 | Lotus | Koi, lily pads, water rings and a mossy bank |
-| 3 | Alpine | Snowy firs, drifting snow, glacier ice and a cabin chimney |
-| 4 | Hana | Cherry blossoms, falling petals, meadow trails and a picnic |
-| 5 | Zephyr | Hot air balloons and wind sweeping across sand dunes |
-| 6 | Orbit | A glowing nebula with planets, moons and a shooting star |
+## Scenes
 
-The Windows host defaults to **Islands around icons only**. Turn it off in the tray to keep a permanent coastline at the left. Both modes respond to icon movement. In the demo the bottom layout selector resets the sample folders to a coastal or corner layout.
+| Scene | Motion and style |
+| --- | --- |
+| Beach | Plumeria has refracted light, flowers, submerged rocks and foliage. Jade ink has green washes, outlined stones and broken foam. Both feature wind, palms, gulls and paddlers. Choose left coast, right coast or islands only. |
+| Meadow | Breeze across the grass, a running girl with a kite, a cat, drifting clouds and shadows |
+| Ocean | Blue swells, whales, a rocking sailboat, gulls and clouds around files |
 
-## Try it without building
+## Widgets
 
-Open [src/Beach/index.html](src/Beach/index.html) from a downloaded source folder in an accelerated browser. The demo uses simulated folders. Drag a folder and release, double-click empty space to add one, or press Delete with a folder focused. Click the water for a ripple. H hides or shows the folders, Space pauses or resumes. Reload to reset.
+Add up to twelve digital clocks, analog dials, calendars or short notes. Change shape, size, background, opacity, text colour and the size of the surrounding beach or cloud. Choose 12 or 24 hours, seconds, Gregorian or Persian date where applicable. Clocks use system time even while motion is paused. Settings, including notes, are saved in plain text in %LOCALAPPDATA%/Desklive/scene-v3.json. Avoid sensitive notes. Widgets are shared across the three scenes and edited in the preview so Explorer keeps receiving normal clicks.
 
-## Get the Windows app
+## Browser demo
 
-Builds run on GitHub Actions only. A push to main or master, a pull request, or a manual run starts [Desklive Windows](https://github.com/maboox/desklive/actions/workflows/windows.yml).
+Download **Desklive.html** from the release and open it in a WebGL 2 browser. Drag sample folders, double-click empty space to add one, and focus a folder before pressing Delete to remove it. Select **Widgets & style** to customize. Keys 1–3 switch scenes, H hides the controls and sample icons, and Space pauses animation. The demo uses separate browser storage when available. Run Desklive.exe --preview for windowed demo mode. Unsupported shell layouts also fall back to a demo.
 
-1. Open [Releases](https://github.com/maboox/desklive/releases). Download **Desklive-win-x64.zip** from the newest preview and extract the entire ZIP. **Desklive.html** runs separately as a browser demo.
-2. Run **Desklive.exe** from that folder. The portable package includes .NET. It requires Windows x64, Microsoft Edge WebView2 Runtime, Explorer and hardware-accelerated WebGL 2. This prototype is unsigned.
-3. Right-click Desklive in the system tray for pause, 30 FPS, preview, refresh or exit. Exit removes the overlay. No startup or permanent wallpaper change is made.
-4. Use **Desklive.exe --preview** for a window with simulated folders instead. An unsupported shell layout also opens a preview window.
+## Limits and verification
 
-The app reads the on-screen bounding boxes of desktop list items using Windows UI Automation. It sends normalized rectangles to the local page. It does not request file names or file contents. A left click over the desktop can generate a water ripple. The WebView2 profile is stored under %LOCALAPPDATA%/Desklive. The scene has no external assets, analytics or remote services.
-
-## Prototype limits and verification
-
-- The wallpaper is for the primary monitor. Restart after display changes or Explorer restarts. The background layer uses undocumented WorkerW behavior that can vary between Windows updates. Desktop organizers are outside this prototype.
-- The 60 FPS target is hardware dependent. The water resolution scales down on sustained slow frames. A maximized or full-screen foreground window covering the display pauses animation.
-- The beach job validates geometry and exercises WebGL, simulated folders and host messages in Chromium. It cycles through every theme. The Windows job publishes a self-contained x64 package and checks its contents and executable entry point. Successful main builds publish a preview to Releases.
-- CI cannot verify the interactive Explorer desktop. After a successful build, check that icons stay selectable, dragging a folder into open water forms dry sand under it, deleting the shortcut restores the water, maximizing and restoring a window pauses and resumes motion, and tray Exit restores the previous desktop.
+- Only visible icon rectangles are requested from Windows UI Automation. File names and contents are not collected. The WebView2 profile is under %LOCALAPPDATA%/Desklive.
+- The Explorer background layer uses undocumented WorkerW behavior. Restart after display changes or Explorer restarts. Rendering targets 60 FPS, lowers resolution on sustained slow frames and pauses when the display is covered. Actual performance depends on hardware.
+- [GitHub Actions](https://github.com/maboox/desklive/actions) runs geometry tests, Chromium WebGL and editor tests, then publishes and checks the self-contained Windows x64 package. Successful main builds create a preview release. Windows Explorer interaction, smoothness and hardware performance require a real desktop.
