@@ -37,6 +37,16 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(()=>blend===1);
     await page.addStyleTag({content:'aside{display:none}'});
     await page.screenshot({path:'Cayo.png'});
+    for (let i=1;i<=5;i++){
+      await page.keyboard.press('Digit'+(i+1));
+      const ok=await page.evaluate(i=>{
+        draw(0);
+        const pixel=new Uint8Array(4);
+        gl.readPixels(680,234,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        return theme===i && gl.getError()===gl.NO_ERROR && pixel[0]+pixel[1]+pixel[2]>10;
+      },i);
+      assert.ok(ok,'scene '+i+' failed to draw');
+    }
     await page.keyboard.press('Space');
     assert.equal(await page.evaluate(()=>raf),0);
     // Stand in for the Windows host to exercise normalized layout and pause messages.
@@ -49,10 +59,11 @@ const assert = require('node:assert/strict');
     assert.equal(await folders.count(),0);
     await page.evaluate(()=>{
       const send=data=>chrome.webview.dispatchEvent(new MessageEvent('message',{data}));
+      send({type:'theme',index:2});
       send({type:'layout',icons:[[.7,.5,.05,.07]]});
       send({type:'state',paused:true,fps:30});
     });
-    assert.ok(await page.evaluate(()=>target.at(.725*W,535)<-50 && !raf && rate===30));
+    assert.ok(await page.evaluate(()=>theme===2 && target.at(.725*W,535)<-50 && !raf && rate===30));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

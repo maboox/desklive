@@ -37,6 +37,9 @@ internal sealed class Wallpaper : Form
     private readonly ToolStripMenuItem eco = new("Limit to 30 FPS") { CheckOnClick = true };
     private readonly Rectangle screen = Screen.PrimaryScreen!.Bounds;
     private Shell.Desktop desktop;
+    private readonly string themeFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","theme.txt");
+    private readonly ToolStripMenuItem themes = new("Theme");
+    private int selected;
     private bool preview, ready, blocked, scanning, pressed, stopping;
     private long nextScan;
     private string? lastLayout;
@@ -52,7 +55,29 @@ internal sealed class Wallpaper : Form
         ShowInTaskbar = false;
         Bounds = screen;
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Cayo  /  Desklive") { Enabled = false });
+        string[] names = ["Cayo", "Lotus", "Alpine", "Hana", "Zephyr", "Orbit"];
+        try
+        {
+            if (File.Exists(themeFile) && int.TryParse(File.ReadAllText(themeFile), out int saved) && saved>=0 && saved<names.Length)
+                selected = saved;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        for (int i=0; i<names.Length; i++)
+        {
+            int index=i;
+            var option = new ToolStripMenuItem(names[i]) { Checked=selected==index };
+            option.Click += (_,_) =>
+            {
+                selected=index;
+                for (int j=0; j<themes.DropDownItems.Count; j++)
+                    ((ToolStripMenuItem)themes.DropDownItems[j]).Checked=j==index;
+                ApplyTheme();
+                try { File.WriteAllText(themeFile,selected.ToString()); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            };
+            themes.DropDownItems.Add(option);
+        }
+        menu.Items.Add(themes);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(pause);
         menu.Items.Add(eco);
@@ -118,7 +143,7 @@ internal sealed class Wallpaper : Form
                 switch (root.GetProperty("type").GetString())
                 {
                     case "ready":
-                        ready=true;lastLayout=null;nextScan=0;State();timer.Start();break;
+                        ready=true;lastLayout=null;nextScan=0;ApplyTheme();State();timer.Start();break;
                     case "error":
                         Fail(root.GetProperty("message").GetString() ?? "WebGL error");break;
                 }
@@ -140,6 +165,11 @@ internal sealed class Wallpaper : Form
     private void Send(string json)
     {
         if (!stopping && ready && !IsDisposed) web.CoreWebView2.PostWebMessageAsJson(json);
+    }
+    private void ApplyTheme()
+    {
+        tray.Text = "Desklive · " + themes.DropDownItems[selected].Text;
+        Send(JsonSerializer.Serialize(new { type="theme", index=selected }));
     }
     private void State() => Send(JsonSerializer.Serialize(new { type="state", paused=pause.Checked||blocked, fps=eco.Checked?30:60 }));
 

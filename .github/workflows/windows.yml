@@ -14,10 +14,12 @@ concurrency:
 
 jobs:
   beach:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -25,17 +27,17 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Cayo-preview
-          path: Cayo.png
-          if-no-files-found: error
 
   windows:
+    needs: beach
+    permissions:
+      contents: write
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
@@ -51,9 +53,18 @@ jobs:
           $check = Start-Process ./portable/Desklive.exe -ArgumentList '--check' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw "Package check failed" }
           Copy-Item README.md portable/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Desklive-win-x64
-          path: portable/
-          if-no-files-found: error
-          retention-days: 30
+      - name: Publish preview in this repository
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "preview-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
+          $archive = "Desklive-win-x64.zip"
+          Compress-Archive -Path ./portable/* -DestinationPath $archive
+          Copy-Item src/Beach/index.html Desklive.html
+          $checksum = (Get-FileHash $archive -Algorithm SHA256).Hash
+          $notes = "Extract the full ZIP and launch Desklive.exe. Change the theme from the system tray. Desklive.html is the standalone interactive demo. ZIP SHA256 $checksum"
+          gh release create $tag $archive Desklive.html --target "$env:GITHUB_SHA" --prerelease --title "Desklive 0.2 · Preview $env:GITHUB_RUN_NUMBER" --notes "$notes"
+          if ($LASTEXITCODE -ne 0) { throw "Preview release failed" }
+          "Download [Desklive-win-x64.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$archive)" >> $env:GITHUB_STEP_SUMMARY
