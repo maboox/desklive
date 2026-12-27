@@ -1,0 +1,35 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('src/Beach/index.html','utf8');
+const terrainScript = html.match(/<script id="terrain">([\s\S]*?)<\/script>/)[1];
+const {terrain, sampleLayout} = new Function(terrainScript+';return {terrain,sampleLayout}')();
+test('scripts parse as a single page', () => {
+  const sources = [...html.matchAll(/<script id="\w+">(.*?)<\/script>/gs)];
+  assert.equal(sources.length,3);
+  new vm.Script(sources.map(m=>m[1]).join('\n'));
+});
+test('new islands form and disappear with isolated files', () => {
+  const a={x:1110,y:571,w:66,h:72};
+  const empty=terrain(1800,[]),island=terrain(1800,[a]);
+  assert.ok(empty.at(1143,604)>350);
+  assert.ok(island.at(1143,604)<-52);
+  assert.ok(island.at(1450,611)>120);
+  assert.ok(terrain(1800,[{...a,x:200}]).at(1143,604)>350);
+});
+test('neighboring folders merge and are independent of enumeration order',()=>{
+  const a=[{x:700,y:240,w:50,h:60},{x:809,y:240,w:50,h:60}];
+  const f=terrain(1600,a);
+  assert.ok(f.at(780,270)<-40);
+  const reversed=terrain(1600,a.reverse()).data; assert.ok(f.data.every((v,i)=>v===reversed[i]));
+});
+test('portrait through ultrawide layouts keep corners and labels within the sand',()=>{
+  for(const w of [560,1024,1333,1778,3440]){
+    const a=sampleLayout(w).concat([{x:-20,y:970,w:62,h:80},{x:w-42,y:0,w:54,h:82}]);
+    const f=terrain(w,a);
+    assert.ok(f.data.every(Number.isFinite));
+    for(const o of a)for(const x of [o.x,o.x+o.w])for(const y of [o.y,o.y+o.h])
+      assert.ok(f.at(x,y)<-40);
+  }
+});

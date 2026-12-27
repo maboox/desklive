@@ -1,0 +1,7 @@
+bin/
+obj/
+portable/
+.vs/
+*.user
+node_modules/
+Cayo.png
