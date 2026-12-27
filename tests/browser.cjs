@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 (async()=>{
   const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   try {
-    const page=await browser.newPage({viewport:{width:960,height:540}});
+    const page=await browser.newPage({deviceScaleFactor:0.625,viewport:{width:960,height:540}});
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
     const url=pathToFileURL('src/Beach/index.html').href;
@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
       draw(0);
       const read=x=>{
         const rgba=new Uint8Array(4);
-        gl.readPixels(x,300,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+        gl.readPixels(Math.round(x*gl.drawingBufferWidth/960),Math.round(300*gl.drawingBufferHeight/540),1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
         return [...rgba];
       };
       return {sand:read(20),sea:read(920),error:gl.getError()};
@@ -35,14 +35,12 @@ const assert = require('node:assert/strict');
     assert.equal(await folders.count(),9);
     await page.keyboard.press('h');
     await page.waitForFunction(()=>blend===1);
-    await page.addStyleTag({content:'aside{display:none}'});
-    await page.screenshot({path:'Beach.png'});
     for (let i=1;i<=2;i++){
       await page.keyboard.press('Digit'+(i+1));
       const ok=await page.evaluate(i=>{
         draw(0);
         const pixel=new Uint8Array(4);
-        gl.readPixels(680,234,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        gl.readPixels(Math.round(gl.drawingBufferWidth*.71),Math.round(gl.drawingBufferHeight*.43),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
         return theme===i && gl.getError()===gl.NO_ERROR && pixel[0]+pixel[1]+pixel[2]>10;
       },i);
       assert.ok(ok,'scene '+i+' failed to draw');
@@ -53,6 +51,7 @@ const assert = require('node:assert/strict');
     await page.keyboard.press('Space');
     assert.equal(await page.evaluate(()=>raf),0);
     await page.click('#openPanel');
+    assert.equal(await page.locator('#panel').isVisible(),true);
     await page.selectOption('#themePick',{index:0});
     await page.selectOption('#finish',{index:1});
     await page.click('[data-kind=time]');
