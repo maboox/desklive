@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const html = fs.readFileSync('src/Beach/index.html','utf8');
 const terrainScript = html.match(/<script id="terrain">([\s\S]*?)<\/script>/)[1];
-const {terrain, sampleLayout} = new Function(terrainScript+';return {terrain,sampleLayout}')();
+const {terrain, sampleLayout, cornerLayout} = new Function(terrainScript+';return {terrain,sampleLayout,cornerLayout}')();
 test('scripts parse as a single page', () => {
   const sources = [...html.matchAll(/<script id="\w+">(.*?)<\/script>/gs)];
   assert.equal(sources.length,3);
@@ -32,4 +32,14 @@ test('portrait through ultrawide layouts keep corners and labels within the sand
     for(const o of a)for(const x of [o.x,o.x+o.w])for(const y of [o.y,o.y+o.h])
       assert.ok(f.at(x,y)<-40);
   }
+});
+
+test('corner layout creates three separate beaches with open water on the left',()=>{
+  const width=1832, icons=cornerLayout(width), f=terrain(width,icons,true);
+  for(const p of icons)assert.ok(f.at(p.x+p.w/2,p.y+p.h/2)<-55);
+  assert.ok(f.at(15,480)>230);
+  assert.ok(f.at(width/2,500)>300);
+  assert.ok(f.at(width-70,419)>150);
+  assert.ok(terrain(width,[],true).data.every(x=>x>0));
+  assert.ok(terrain(width,icons,false).at(15,480)<0);
 });

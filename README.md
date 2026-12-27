@@ -15,6 +15,8 @@ Choose **Theme** in the Windows tray menu. The selection is saved in %LOCALAPPDA
 | 5 | Zephyr | Hot air balloons and wind sweeping across sand dunes |
 | 6 | Orbit | A glowing nebula with planets, moons and a shooting star |
 
+The Windows host defaults to **Islands around icons only**. Turn it off in the tray to keep a permanent coastline at the left. Both modes respond to icon movement. In the demo the bottom layout selector resets the sample folders to a coastal or corner layout.
+
 ## Try it without building
 
 Open [src/Beach/index.html](src/Beach/index.html) from a downloaded source folder in an accelerated browser. The demo uses simulated folders. Drag a folder and release, double-click empty space to add one, or press Delete with a folder focused. Click the water for a ripple. H hides or shows the folders, Space pauses or resumes. Reload to reset.

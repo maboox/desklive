@@ -39,6 +39,7 @@ internal sealed class Wallpaper : Form
     private Shell.Desktop desktop;
     private readonly string themeFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","theme.txt");
     private readonly ToolStripMenuItem themes = new("Theme");
+    private readonly ToolStripMenuItem islands = new("Islands around icons only") { Checked=true, CheckOnClick=true };
     private int selected;
     private bool preview, ready, blocked, scanning, pressed, stopping;
     private long nextScan;
@@ -78,6 +79,8 @@ internal sealed class Wallpaper : Form
             themes.DropDownItems.Add(option);
         }
         menu.Items.Add(themes);
+        menu.Items.Add(islands);
+        islands.CheckedChanged += (_,_) => ApplyLayout();
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(pause);
         menu.Items.Add(eco);
@@ -143,7 +146,7 @@ internal sealed class Wallpaper : Form
                 switch (root.GetProperty("type").GetString())
                 {
                     case "ready":
-                        ready=true;lastLayout=null;nextScan=0;ApplyTheme();State();timer.Start();break;
+                        ready=true;lastLayout=null;nextScan=0;ApplyLayout();ApplyTheme();State();timer.Start();break;
                     case "error":
                         Fail(root.GetProperty("message").GetString() ?? "WebGL error");break;
                 }
@@ -166,6 +169,8 @@ internal sealed class Wallpaper : Form
     {
         if (!stopping && ready && !IsDisposed) web.CoreWebView2.PostWebMessageAsJson(json);
     }
+    private void ApplyLayout() => Send(JsonSerializer.Serialize(new { type="islands", enabled=islands.Checked }));
+
     private void ApplyTheme()
     {
         tray.Text = "Desklive · " + themes.DropDownItems[selected].Text;

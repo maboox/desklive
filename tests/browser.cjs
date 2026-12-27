@@ -47,6 +47,9 @@ const assert = require('node:assert/strict');
       },i);
       assert.ok(ok,'scene '+i+' failed to draw');
     }
+    await page.keyboard.press('h');
+    await page.selectOption('#layoutMode',{index:1});
+    assert.ok(await page.evaluate(()=>items.length===11 && target.at(10,480)>180));
     await page.keyboard.press('Space');
     assert.equal(await page.evaluate(()=>raf),0);
     // Stand in for the Windows host to exercise normalized layout and pause messages.

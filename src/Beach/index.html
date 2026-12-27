@@ -19,14 +19,20 @@ border:1px solid transparent;border-radius:5px}
 aside,output{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#023849cf;
 color:white;padding:11px 18px;border:1px solid #fff3;box-shadow:0 5px 25px #00324122;border-radius:22px;
 text-align:center;transition:opacity 1s;pointer-events:none;width:max-content;max-width:92vw}
-#picker{position:fixed;right:20px;top:20px;color:white;background:#0b283ae0;
+#picker,#layoutMode{position:fixed;right:20px;bottom:22px;color:white;background:#0b283ae0;
  border:1px solid #ffffff50;border-radius:20px;padding:10px 15px;box-shadow:0 6px 20px #0001;
  font:600 14px system-ui;cursor:pointer;outline-offset:3px}
+#layoutMode{right:calc(50% + 4px)}
+#picker{right:auto;left:calc(50% + 4px)}
+aside{bottom:82px}
+@media(max-width:410px){#picker,#layoutMode{font-size:12px;padding:8px}}
 </style>
 <canvas id="ocean"></canvas><canvas id="art"></canvas><div id="icons"></div>
 <select aria-label="Wallpaper theme" id="picker" hidden>
 <option>1 · Cayo</option><option>2 · Lotus</option><option>3 · Alpine</option>
 <option>4 · Hana</option><option>5 · Zephyr</option><option>6 · Orbit</option></select>
+<select aria-label="Sample layout" id="layoutMode" hidden>
+<option>Coast</option><option>Corner islands</option></select>
 <aside hidden>1–6 themes · Drag a folder · Double-click to add · Delete to remove · H to hide · Space to pause</aside>
 <output hidden></output>
 <script id="terrain">
@@ -41,12 +47,12 @@ function coast(y,w){
   return Math.min(333,w*.23)+(67*Math.sin(.0064*y+.9)+35*Math.sin(.013*y+.45)+
     16*Math.cos(.023*y+1.6)+7*Math.sin(.039*y))*Math.min(1,w/1250);
 }
-function terrain(width,icons){
+function terrain(width,icons,islands=false){
   const nx=Math.ceil(width/4)+1,ny=251,data=new Float32Array(nx*ny);
   const sx=width/(nx-1);
   for(let j=0;j<ny;j++){
     const edge=coast(j*4,width);
-    for(let i=0;i<nx;i++) data[j*nx+i]=i*sx-edge;
+    for(let i=0;i<nx;i++) data[j*nx+i]=islands?475:i*sx-edge;
   }
   // Rasterize the distance to the nearest padded rectangle. Local bounds limit
   // work on busy desktops. Blur after taking the union to avoid grid scallops.
@@ -59,7 +65,7 @@ function terrain(width,icons){
         const dx=Math.max(x-i*sx,i*sx-x-w,0),d=Math.sqrt(dx*dx+dy*dy);
         const t=clamp((d-310)/255);
         const old=data[j*nx+i];
-        data[j*nx+i]=Math.min(old,d-88+t*t*(3-2*t)*Math.max(0,i*sx-edge-d+88));
+        data[j*nx+i]=Math.min(old,d-88+t*t*(3-2*t)*Math.max(0,(islands?475:i*sx-edge)-d+88));
       }
     }
   }
@@ -79,7 +85,7 @@ function terrain(width,icons){
     blur(data,tmp,ny,nx,1,nx,rad);
     blur(tmp,data,nx,ny,nx,1,rad);
   }
-  return {nx,ny,data,at:(x,y)=>data[clamp(Math.round(y/4),0,ny-1)*nx+clamp(Math.round(x/sx),0,nx-1)]};
+  return {nx,ny,islands,data,at:(x,y)=>data[clamp(Math.round(y/4),0,ny-1)*nx+clamp(Math.round(x/sx),0,nx-1)]};
 }
 function noiseTile(){
   const n=512, size=24,r=seed(754), pts=Array.from({length:size*size},()=>[r(),r()]);
@@ -97,6 +103,14 @@ function noiseTile(){
     bytes[k+2]=r()*256;bytes[k+3]=r()*256;
   }
   return bytes;
+}
+function cornerLayout(w){
+  const s=Math.min(48,w/13),step=1.16*s;
+  const a=[{x:6,y:6,w:s,h:s},{x:w-s*1.98,y:916,w:s,h:s}];
+  for(let i=0;i<9;i++){
+    a.push({x:w-s-8-(i%7)*step,y:6+Math.floor(i/7)*s*1.53,w:s,h:s});
+  }
+  return a;
 }
 function sampleLayout(w){
   const a=[],s=Math.min(68,w*.075);
@@ -248,7 +262,7 @@ void main(){
     sea=mix(sea,vec3(.0,.323,.537),smoothstep(270.,985.,depth));
     sea=mix(sea,vec3(.008,.186,.37),smoothstep(800.,1690.,depth));
     sea+=vec3(.029,.124,.115)*(offshore-.45)+vec3(.025,.062,.07)*(pool-.46);
-    sea*=1.-reef*(.28+.19*noise(p*.073));
+    sea*=1.-reef*(.22+.16*noise(p*.073));
     vec2 shift=vec2(noise(p*.032+t*.23),noise(p*.026-t*.17))-.5;
     float c1=cell(.76*p+shift*12.+vec2(2.2,-1.6)*t);
     float c2=cell(.66*p.yx-shift*11.+vec2(-1.6,1.5)*t);
@@ -831,9 +845,9 @@ function scenery(width,f,icons,canvas,scale){
   let islets=0;
   for(const o of icons){
     if(islets===4)break;
-    if(o.x<coast(o.y,width)+160 || o.y<68)continue;
-    const x=o.x+o.w*.77,y=o.y-30;
-    if(f.at(x,y)>-46 || !clear(x,y,26) || sites.some(a=>Math.hypot(a.x-x,a.y-y)<a.pad+80))continue;
+    if(!f.islands && (o.x<coast(o.y,width)+160 || o.y<68))continue;
+    const x=clamp(o.x+o.w*.77,45,width-45),y=o.y<68?o.y+o.h+55:o.y-31;
+    if(f.at(x,y)>-27 || !clear(x,y,26) || !clear(x,y-16,35) || sites.some(a=>Math.hypot(a.x-x,a.y-y)<a.pad+80))continue;
     sites.push({x,y,pad:48});palm(c,x,y,.47,178+islets*43,trees,canvas);islets++;
   }
   return {layer,boat,trees};
@@ -880,6 +894,8 @@ function paint(c,scene,width,f,t,base=true,k=1,old=null){
 const el=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const native=params.has('desktop') && window.chrome && window.chrome.webview;
+let islands=!!native;
+const preset=el('layoutMode');
 const ocean=el('ocean'),art=el('art'),ctx=art.getContext('2d');
 const gl=ocean.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
 function fail(e){
@@ -939,7 +955,7 @@ function upload(){
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,target.nx,target.ny,gl.RED,gl.FLOAT,shown);
 }
 function layout(reset=false){
-  target=terrain(W,items);
+  target=terrain(W,items,islands);
   previous=reset?null:scene;
   scene=scenery(W,target,items,makeCanvas,scale);
   if(reset){
@@ -952,7 +968,11 @@ function layout(reset=false){
 }
 function resize(){
   if(!innerHeight||!innerWidth)return;
+  const before=W;
   W=1000*innerWidth/innerHeight;
+  if(before&&!native&&islands){
+    for(const o of items)if(o.x>before/2)o.x+=W-before;
+  }
   scale=Math.min(devicePixelRatio*innerHeight/1000,Math.sqrt(6000000/(1000*W)));
   art.width=Math.round(W*scale);art.height=Math.round(1000*scale);
   ctx.setTransform(scale,0,0,scale,0,0);
@@ -1014,6 +1034,7 @@ if(native){
   native.addEventListener('message',e=>{
     const v=e.data;
     if(v.type==='theme')choose(v.index);
+    if(v.type==='islands'&&islands!==v.enabled){islands=v.enabled;layout(paused);if(paused)draw(0)}
     if(v.type==='layout'){
       positions=v.icons;items=fromDesktop(positions);layout(false);
     }
@@ -1023,24 +1044,29 @@ if(native){
     if(v.type==='ripple')gl.uniform3f(ring,v.x*W,v.y*1000,elapsed);
   });
 }else{
-  picker.hidden=false;
+  picker.hidden=preset.hidden=false;
+  preset.onchange=()=>{
+    islands=preset.selectedIndex===1;
+    items=islands?cornerLayout(W):sampleLayout(W);
+    showFolders();layout(paused);if(paused)draw(0);preset.blur();
+  };
   picker.onchange=()=>{choose(picker.selectedIndex);picker.blur()};
   const tip=document.querySelector('aside');tip.hidden=false;
   setTimeout(()=>tip.style.opacity='0',5500);
   addEventListener('pointerdown',e=>{
-    if(e.target===picker||e.target.closest('.folder'))return;
+    if(e.target===picker||e.target===preset||e.target.closest('.folder'))return;
     gl.uniform3f(ring,e.clientX*1000/innerHeight,e.clientY*1000/innerHeight,elapsed);
   });
   addEventListener('dblclick',e=>{
-    if(e.target===picker||hide||e.target.closest('.folder')||items.length>=120)return;
-    const s=Math.min(68,W*.075);
+    if(e.target===picker||e.target===preset||hide||e.target.closest('.folder')||items.length>=120)return;
+    const s=Math.min(islands?48:68,W*.075);
     items.push({x:clamp(e.clientX*1000/innerHeight-s/2,0,W-s),y:clamp(e.clientY*1000/innerHeight-s/2,0,1000-s),w:s,h:s});
     layout(false);showFolders();
   });
   addEventListener('keydown',e=>{
-    if(e.target===picker)return;
+    if(e.target===picker||e.target===preset)return;
     if(/^Digit[1-6]$/.test(e.code))choose(Number(e.code.slice(-1))-1);
-    if(e.code==='KeyH'){hide=!hide;picker.hidden=hide;el('icons').hidden=hide;tip.hidden=true}
+    if(e.code==='KeyH'){hide=!hide;picker.hidden=preset.hidden=hide;el('icons').hidden=hide;tip.hidden=true}
     if(e.code==='Space'){e.preventDefault();paused=!paused;play()}
   });
 }
