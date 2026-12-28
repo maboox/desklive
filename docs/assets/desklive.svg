@@ -1,0 +1,10 @@
+<svg id="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs><linearGradient id="lagoon" x2=".28" y2="1"><stop stop-color="#234665"/><stop offset="1" stop-color="#0b2138"/></linearGradient>
+<linearGradient id="aqua" x2=".8" y2="1"><stop stop-color="#b9ffdf"/><stop offset="1" stop-color="#16c2b9"/></linearGradient></defs>
+<rect x="3" y="3" width="122" height="122" rx="33" fill="url(#lagoon)"/>
+<circle cx="80" cy="43" r="20" fill="#ffcd75"/>
+<path d="M22 76 Q40 17 70 76 T108 57 L108 84 Q102 109 81 109 H44 Q21 107 22 86Z" fill="#3ba5aa"/>
+<path d="M20 71 C45 82 56 68 76 62 Q95 56 108 68 V86 C84 68 57 112 20 85Z" fill="url(#aqua)"/>
+<path d="M24 96 Q46 107 71 94 T102 92 Q99 108 78 109 H48 Q29 109 24 96Z" fill="#1493ab"/>
+<path d="M27 27 Q34 24 41 31 Q47 23 55 25 Q47 29 41 39 Q35 31 27 27Z" fill="#f3fffb"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="48" viewBox="0 0 200 48">
+  <title>دانلود برای ویندوز</title>
+  <rect x=".5" y=".5" width="199" height="47" rx="13" fill="#94f4d0" stroke="#407777"/>
+  <path transform="translate(159 12)" fill="#103438" stroke="#103438" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" d="M4 5L11 4V11H4ZM13 3.8L21 2.7V11H13ZM4 13H11V20L4 19ZM13 13H21V21.3L13 20.2Z"/>
+  <text x="85.0" y="30" text-anchor="middle" fill="#103438" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="16" direction="rtl">دانلود برای ویندوز</text>
+</svg>

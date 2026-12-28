@@ -2,7 +2,7 @@ name: Desklive Windows
 on:
   push:
     branches: [main, master]
-    paths: ["src/**", "tools/**", "tests/**", ".github/workflows/windows.yml", "docs/RELEASE.md"]
+    paths: ["src/**", "tools/**", "tests/**", ".github/workflows/windows.yml", ".github/workflows/package.yml", "docs/RELEASE.md"]
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desklive-${{ github.ref }}
+  group: desklive-package-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,89 +30,20 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser.cjs
 
-  gallery:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Capture gallery')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+
+  package:
+    needs: beach
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'Release v')
+    uses: ./.github/workflows/package.yml
+
+  release-check:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
+    uses: ./.github/workflows/privacy.yml
+
+  release:
+    needs: [beach, release-check]
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.56.1 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
-      - run: node tools/prepare.cjs
-      - run: npx playwright install --with-deps chromium
-      - run: node tools/gallery.cjs
-      - name: Save only the ten synthetic desktop screenshots
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p docs/gallery
-          for name in city desk beach forest map ocean meadow islands games studio; do
-            test "$(file -b --mime-type gallery/$name.jpg)" = image/jpeg
-            cp "gallery/$name.jpg" "docs/gallery/$name.jpg"
-            git add -- "docs/gallery/$name.jpg"
-          done
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Save the offline Studio gallery with sample folders'
-          gh auth setup-git
-          git push origin HEAD:refs/heads/main
-
-  windows:
-    needs: beach
-    permissions:
-      contents: read
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Render multi-resolution application icon
-        run: |
-          npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
-          node tools/prepare.cjs
-          node tools/icon.cjs
-      - name: Publish self-contained Windows x64
-        run: dotnet publish src/Desklive.csproj -c Release -r win-x64 --self-contained true -o portable
-      - name: Check portable package
-        shell: pwsh
-        run: |
-          foreach ($item in @("Desklive.exe","Beach/index.html","coreclr.dll")) {
-            if (!(Test-Path "portable/$item")) { throw "Missing $item" }
-          }
-          if (!(Get-ChildItem portable -Recurse -Filter WebView2Loader.dll)) { throw "Missing WebView2 loader" }
-          $check = Start-Process ./portable/Desklive.exe -ArgumentList '--check' -Wait -PassThru
-          if ($check.ExitCode -ne 0) { throw "Package check failed" }
-          Copy-Item README.md portable/
-      - name: Create and exercise the per-user upgrade installer
-        shell: pwsh
-        run: |
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
-          & $compiler tools\desklive.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-          $dir = "$env:RUNNER_TEMP\Old Desklive"
-          New-Item -ItemType Directory -Force "$dir\Beach" | Out-Null
-          Copy-Item portable\Desklive.exe,portable\Desklive.dll $dir
-          Set-Content "$dir\Beach\index.html" "previous version"
-          Set-Content "$dir\untouched.txt" "preserve"
-          $scene = "$env:LOCALAPPDATA\Desklive\scene-v3.json"
-          New-Item -ItemType Directory -Force (Split-Path $scene) | Out-Null
-          Set-Content $scene '{"index":1,"style":0,"layout":1,"widgets":[{"kind":"note","memo":"keep me"}]}'
-          $before = (Get-FileHash $scene).Hash
-          $run = Start-Process .\Desklive-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /LOG=upgrade.log" -Wait -PassThru
-          if ($run.ExitCode -ne 0) { Get-Content upgrade.log -Tail 25; throw 'Install failed' }
-          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.7.bak").Hash -ne $before) { throw 'Settings lost' }
-          if (!(Test-Path "$dir\untouched.txt") -or (Get-FileHash "$dir\Beach\index.html").Hash -ne (Get-FileHash portable\Beach\index.html).Hash) { throw 'Upgrade failed' }
-          if ((Start-Process "$dir\Desklive.exe" -ArgumentList '--check' -Wait -PassThru).ExitCode -ne 0) { throw 'Upgrade smoke check failed' }
+    uses: ./.github/workflows/package.yml
+    with:
+      publish: true

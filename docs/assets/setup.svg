@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="48" viewBox="0 0 256 48">
+  <title>Get Desklive for Windows</title>
+  <rect x=".5" y=".5" width="255" height="47" rx="13" fill="#94f4d0" stroke="#407777"/>
+  <path transform="translate(17 12)" fill="#103438" stroke="#103438" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" d="M4 5L11 4V11H4ZM13 3.8L21 2.7V11H13ZM4 13H11V20L4 19ZM13 13H21V21.3L13 20.2Z"/>
+  <text x="143.0" y="30" text-anchor="middle" fill="#103438" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="14" direction="ltr">Get Desklive for Windows</text>
+</svg>

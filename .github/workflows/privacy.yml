@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +28,7 @@ jobs:
           contacts={mail.lower() for row in rows for mail in row.split()[1:] if not mail.endswith(('@users.noreply.github.com','@noreply.github.com','@github.com'))}
           ordinary={mail for mail in contacts if mail.partition('@')[0]==owner and mail.partition('@')[2] in public}
           print('Distinct contacts:',len(contacts),'matching public handle and consumer mailbox:',len(ordinary),'unclassified:',len(contacts-ordinary))
-          if contacts-ordinary: print('::warning::Review non-standard contact fields before sharing this repository.')
+          if contacts-ordinary: raise SystemExit('Review non-standard contact fields before distributing this revision.')
           PY
       - name: Scan all Git refs with Gitleaks
         run: |
