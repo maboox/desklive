@@ -197,13 +197,13 @@ const TAU=Math.PI*2, clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(x,hi));
 const controls={
   flowers:['Flowers',0,160],trees:['Tree groups',0,24],clouds:['Drifting clouds',0,12],
   boats:['Boats',0,5],birds:['Gulls',0,18],whales:['Whales',0,2],fish:['Fish',0,16],petals:['Petals',0,90],
-  crabs:['Crabs',0,3],grass:['Grass',0,360],leaves:['Falling leaves',0,150],
+  crabs:['Crabs',0,3],branches:['Leafy branches',0,2],rocks:['Rock limit',0,90],grass:['Grass',0,360],leaves:['Falling leaves',0,150],
   pines:['Forest density',0,100],lights:['Fireflies',0,90],peaks:['Mountains',0,100],towns:['Settlements',0,32],woods:['Woodlands',0,60]
 };
 const defaults=[
-  {flowers:12,petals:46,fish:9,crabs:3},{trees:10,flowers:63,grass:195,leaves:85,clouds:4},
+  {flowers:12,petals:46,fish:9,crabs:3,branches:2,rocks:75},{trees:10,flowers:63,grass:195,leaves:85,clouds:4},
   {clouds:4,boats:1,birds:6,whales:2},{pines:81,leaves:65,lights:39},
-  {peaks:64,towns:15,woods:35,boats:3},{boats:2,trees:19,birds:6}
+  {peaks:64,towns:15,woods:35,boats:3},{boats:2,trees:19,birds:6,rocks:48}
 ];
 function densities(data){
   return defaults.map((d,i)=>Object.fromEntries(Object.keys(d).map(key=>{
@@ -717,11 +717,14 @@ vec3 meadow(vec2 p,float raw){
   for(int j=0;j<3;j++){
     vec2 l=vec2(4.6,9.8)+float(j)*vec2(1.05,2.1);
     vec2 u=(q+float(j)*vec2(58.1,23.5))/l;
+    // Stagger the roots in neighboring columns and break straight rows.
+    u.x+=.43*sin(.028*q.y+.007*q.x+float(j))+.92*tufts;
+    u.y+=texture(grain,vec2(floor(u.x)+.5,float(j)*17.+.5)/512.).b+.56*sin(.038*q.x+float(j));
     vec2 pos=fract(u),id=floor(u);
     vec4 r=texture(grain,(id+.5)/512.);
-    float k=(1.-pos.y)/(.48+.51*r.b);
+    float k=max(0.,1.-pos.y-.14*r.g)/(.41+.44*r.b);
     float curl=(r.r-.5)*.49+.113*breeze;
-    float x=abs(pos.x-(.31+.35*r.a+k*curl*(.26+.74*k)));
+    float x=abs(pos.x-(.23+.52*r.b+k*curl*(.26+.74*k)));
     float blade=(1.-smoothstep(.0,.13+.153*(1.-k),x))*smoothstep(0.,.31,k)*(1.-smoothstep(.79,1.,k));
     float mask=min(1.,grassDensity*4.)*smoothstep(.04,.77,grassDensity*.69+tufts*.67-r.g*.82);
     grass+=blade*mask*mix(vec3(-.14,-.103,-.057),vec3(.175,.146,.069),smoothstep(.09,.89,r.r+.22*k-.12));
@@ -1039,6 +1042,7 @@ function seaGarden(c,width,f,clear,r,canvas){
     return x>0&&y>0&&x<width&&y<1000&&clear(x,y,s+8)&&rocks.every(a=>Math.hypot(a.x-x,a.y-y)>s+a.s);
   }
   function reef(x,y,s,key){
+    if(rocks.length>=amount('rocks'))return;
     const d=f.at(x,y);
     if(Math.abs(d)<s+19||!vacant(x,y,s*.74))return;
     if(wide&&d>0)return;
@@ -1075,6 +1079,7 @@ function seaGarden(c,width,f,clear,r,canvas){
       if(home&&best<485&&crabs.length<amount("crabs"))crabs.push(home);
     }
     for(const [bottom,dir,sc] of [[false,mirror?-1:1,1.66],[true,mirror?1:-1,1.13]]){
+      if(branches.length>=amount('branches'))break;
       const scale=sc*factor;
       for(let j=0;j<9;j++){
         const x=dir>0?-45:width+45,y=bottom?1045:-45;
@@ -1387,8 +1392,8 @@ function marineLife(c,scene,f,t){
     else{
       const r=seed(27);
       for(let i=0;i<(kind==='wrasse'?1:amount('fish')-1);i++){
-        const dx=i?Math.cos(i*2.4)*Math.sqrt(i)*15+5*Math.cos(1.26*t+i):0;
-        const dy=i?Math.sin(i*2.4)*Math.sqrt(i)*14+5*Math.sin(1.23*t+i):0;
+        const dx=i?Math.cos(i*2.4)*Math.min(3,Math.sqrt(i))*15+5*Math.cos(1.26*t+i):0;
+        const dy=i?Math.sin(i*2.4)*Math.min(3,Math.sqrt(i))*14+5*Math.sin(1.23*t+i):0;
         reefFish(c,x+dx,y+dy,a+.13*Math.sin(t*2+i),kind==='wrasse'?1.43:.59+r()*.23,t,i);
       }
     }

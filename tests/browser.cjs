@@ -47,6 +47,7 @@ const assert = require('node:assert/strict');
       assert.ok(ok,'scene '+i+' failed to draw');
     }
     await page.keyboard.press('h');
+    await page.keyboard.press('Digit1');
     await page.selectOption('#layoutMode',{index:1});
     assert.ok(await page.evaluate(()=>items.length===11 && target.at(10,480)>180));
     await page.keyboard.press('Space');
@@ -88,6 +89,7 @@ const assert = require('node:assert/strict');
     await page.click('#save');
     await page.reload();await page.waitForFunction(()=>ready);
     assert.ok(await page.evaluate(()=>widgets.length===4 && wide && ink && widgets[0].shape==='circle'));
+    await page.evaluate(()=>{paused=true;stop()});
     await page.click('#openPanel');await page.click('[data-tab=tools]');
     assert.ok(await page.evaluate(()=>counts[5].boats===3 && widgets[0].family==='Tahoma' && widgets[0].italic));
     for (const kind of ['year','progress','countdown','world','feed'])await page.click('[data-kind='+kind+']');
