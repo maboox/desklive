@@ -6,3 +6,12 @@ portable/
 node_modules/
 Cayo.png
 src/Desklive.ico
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+*.log
+*.bak
+scene-v*.json*
+*.WebView2/

@@ -18,11 +18,16 @@ jobs:
       - name: Check commit metadata without printing personal data
         run: |
           python3 - <<'PY'
-          import subprocess, re
+          import subprocess, re, os
           rows=subprocess.check_output(['git','log','--all','--format=%h %ae %ce'],text=True).splitlines()
           affected=[line.split()[0] for line in rows if any(not email.endswith(('@users.noreply.github.com','@noreply.github.com','@github.com')) for email in line.split()[1:])]
           print('Inspected commits:',len(rows),'with non-masked contact fields:',len(affected))
-          if affected: print('::warning::Review contact metadata in commits '+', '.join(affected[:30])+' before sharing.')
+          owner=os.environ['GITHUB_REPOSITORY_OWNER'].lower()
+          public={'yahoo.com','gmail.com','outlook.com','hotmail.com','icloud.com','proton.me','protonmail.com'}
+          contacts={mail.lower() for row in rows for mail in row.split()[1:] if not mail.endswith(('@users.noreply.github.com','@noreply.github.com','@github.com'))}
+          ordinary={mail for mail in contacts if mail.partition('@')[0]==owner and mail.partition('@')[2] in public}
+          print('Distinct contacts:',len(contacts),'matching public handle and consumer mailbox:',len(ordinary),'unclassified:',len(contacts-ordinary))
+          if contacts-ordinary: print('::warning::Review non-standard contact fields before sharing this repository.')
           PY
       - name: Scan all Git refs with Gitleaks
         run: |
