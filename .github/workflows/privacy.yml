@@ -1,0 +1,59 @@
+name: Privacy check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check commit metadata without printing personal data
+        run: |
+          python3 - <<'PY'
+          import subprocess, re
+          rows=subprocess.check_output(['git','log','--all','--format=%h %ae %ce'],text=True).splitlines()
+          affected=[line.split()[0] for line in rows if any(not email.endswith(('@users.noreply.github.com','@noreply.github.com','@github.com')) for email in line.split()[1:])]
+          print('Inspected commits:',len(rows),'with non-masked contact fields:',len(affected))
+          if affected: print('::warning::Review contact metadata in commits '+', '.join(affected[:30])+' before sharing.')
+          PY
+      - name: Scan all Git refs with Gitleaks
+        run: |
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854 \
+            git --log-opts=--all --redact=100 --no-banner /repo
+      - name: Check previously published assets for private files
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import io, json, os, re, subprocess, zipfile
+          def api(path):
+              return subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+path])
+          releases=json.loads(api('releases?per_page=100'))
+          archives=pages=0
+          bad=0
+          for release in releases:
+              for item in release['assets']:
+                  name=item['name']
+                  if name not in ('Desklive-win-x64.zip','Desklive.html'):continue
+                  data=subprocess.check_output(['gh','api','-H','Accept: application/octet-stream','repos/'+os.environ['GITHUB_REPOSITORY']+'/releases/assets/'+str(item['id'])])
+                  if name.endswith('.zip'):
+                      archives+=1
+                      with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                          bad+=sum(bool(re.search(r'(?i)(^|[/\\])(?:\.env(?:\..*)?|\.git|scene-v\d+\.json.*|cookies|WebView2|.*\.(?:pfx|pem|key|kdbx|sqlite|log|bak))($|[/\\])',p)) for p in archive.namelist())
+                  else:
+                      pages+=1
+                      bad+=bool(re.search(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|github_pat_[A-Za-z0-9_]{35,}|gh[pousr]_[A-Za-z0-9]{32,}|(?i:([a-z]:[\\/]users[\\/]|/home/)(?!runner))',data))
+          print('Previous releases:',len(releases),'ZIP inventories:',archives,'standalone pages:',pages,'unexpected matches:',bad)
+          if bad: raise SystemExit(1)
+          PY

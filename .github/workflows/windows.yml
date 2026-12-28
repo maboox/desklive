@@ -2,6 +2,7 @@ name: Desklive Windows
 on:
   push:
     branches: [main, master]
+    paths: ["src/**", "tools/**", "tests/**"]
   pull_request:
   workflow_dispatch:
 
@@ -32,7 +33,7 @@ jobs:
   windows:
     needs: beach
     permissions:
-      contents: write
+      contents: read
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -83,19 +84,3 @@ jobs:
           if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.6.bak").Hash -ne $before) { throw 'Settings lost' }
           if (!(Test-Path "$dir\untouched.txt") -or (Get-FileHash "$dir\Beach\index.html").Hash -ne (Get-FileHash portable\Beach\index.html).Hash) { throw 'Upgrade failed' }
           if ((Start-Process "$dir\Desklive.exe" -ArgumentList '--check' -Wait -PassThru).ExitCode -ne 0) { throw 'Upgrade smoke check failed' }
-      - name: Publish preview in this repository
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = "preview-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
-          $archive = "Desklive-win-x64.zip"
-          Compress-Archive -Path ./portable/* -DestinationPath $archive
-          Copy-Item src/Beach/index.html Desklive.html
-          $checksum = (Get-FileHash $archive -Algorithm SHA256).Hash
-          $setupHash = (Get-FileHash Desklive-Setup.exe -Algorithm SHA256).Hash
-          $notes = "Exit Desklive from its tray menu. For an in-place upgrade run Desklive-Setup.exe and select your existing folder containing Desklive.exe. The installer backs up the saved layout. The ZIP is the portable alternative. News links, Persian fonts, calendar views, tabletop games, new map art and seasonal tide pools. Setup SHA256 $setupHash. ZIP SHA256 $checksum"
-          gh release create $tag $archive Desklive.html Desklive-Setup.exe --target "$env:GITHUB_SHA" --prerelease --title "Desklive 0.6 · Preview $env:GITHUB_RUN_NUMBER" --notes "$notes"
-          if ($LASTEXITCODE -ne 0) { throw "Preview release failed" }
-          "Download [Desklive-win-x64.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$archive)" >> $env:GITHUB_STEP_SUMMARY
