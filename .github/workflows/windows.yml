@@ -2,7 +2,7 @@ name: Desklive Windows
 on:
   push:
     branches: [main, master]
-    paths: ["src/**", "tools/**", "tests/**"]
+    paths: ["src/**", "tools/**", "tests/**", ".github/workflows/windows.yml", "docs/RELEASE.md"]
   pull_request:
   workflow_dispatch:
 
@@ -28,14 +28,39 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.56.1 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
       - run: node tools/prepare.cjs
       - run: npx playwright install --with-deps chromium
-      - run: node tools/gallery.cjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: wallpaper-gallery
-          path: gallery/*.jpg
-          if-no-files-found: error
-          retention-days: 7
       - run: node tests/browser.cjs
+
+  gallery:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Capture gallery')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
+      - run: node tools/prepare.cjs
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/gallery.cjs
+      - name: Save only the ten synthetic desktop screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p docs/gallery
+          for name in city desk beach forest map ocean meadow islands games studio; do
+            test "$(file -b --mime-type gallery/$name.jpg)" = image/jpeg
+            cp "gallery/$name.jpg" "docs/gallery/$name.jpg"
+            git add -- "docs/gallery/$name.jpg"
+          done
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Save the offline Studio gallery with sample folders'
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main
 
   windows:
     needs: beach
