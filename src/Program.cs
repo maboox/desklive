@@ -32,23 +32,24 @@ internal sealed class Wallpaper : Form
 {
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0,132,161) };
     private readonly NotifyIcon tray = new() { Text = "Desklive · Beach", Icon = SystemIcons.Application };
-    private readonly Timer timer = new() { Interval = 48 };
+    private readonly Timer timer = new() { Interval = 16 };
     private readonly ToolStripMenuItem pause = new("Pause") { CheckOnClick = true };
     private readonly ToolStripMenuItem eco = new("Limit to 30 FPS") { CheckOnClick = true };
     private readonly Rectangle screen = Screen.PrimaryScreen!.Bounds;
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
-    private sealed record Settings(int index, int style, int layout, JsonElement[] widgets)
+    private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0)
     {
         public string type => "settings";
-        public bool Valid() => index is >= 0 and <= 2 && style is 0 or 1 && layout is >= 0 and <= 2 &&
+        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 2 && style is 0 or 1 && layout is >= 0 and <= 2 &&
             widgets is { Length: <= 12 } && Array.TrueForAll(widgets,w => w.ValueKind == JsonValueKind.Object);
     }
     private Settings settings = new(0,0,2,[]);
     private readonly string[] themes = ["Beach","Meadow","Ocean"];
     private readonly ToolStripMenuItem themeMenu = new("Theme");
+    private readonly ToolStripMenuItem viewMenu = new("Beach view");
     private readonly ToolStripMenuItem styleMenu = new("Beach water");
-    private readonly ToolStripMenuItem coastMenu = new("Beach shoreline");
+    private readonly ToolStripMenuItem coastMenu = new("Beach layout");
     private Form? editor;
     private CoreWebView2? editorCore;
     private bool preview, ready, blocked, scanning, pressed, stopping;
@@ -89,6 +90,7 @@ internal sealed class Wallpaper : Form
             menu.Items.Add(group);
         }
         AddChoices(themeMenu,themes,i=>settings with { index=i });
+        AddChoices(viewMenu,["Tide pool","Archipelago"],i=>settings with { view=i });
         AddChoices(styleMenu,["Plumeria","Jade ink"],i=>settings with { style=i });
         AddChoices(coastMenu,["Left coast","Islands only","Right coast"],i=>settings with { layout=i });
         ApplySettings();
@@ -187,8 +189,8 @@ internal sealed class Wallpaper : Form
             for (int j=0; j<menu.DropDownItems.Count; j++)
                 ((ToolStripMenuItem)menu.DropDownItems[j]).Checked=j==selected;
         }
-        Check(themeMenu,settings.index); Check(styleMenu,settings.style); Check(coastMenu,settings.layout);
-        coastMenu.Enabled=styleMenu.Enabled=settings.index==0;
+        Check(themeMenu,settings.index); Check(viewMenu,settings.view); Check(styleMenu,settings.style); Check(coastMenu,settings.layout);
+        viewMenu.Enabled=coastMenu.Enabled=styleMenu.Enabled=settings.index==0;
         tray.Text="Desklive · "+themes[settings.index];
         Send(JsonSerializer.Serialize(settings));
     }

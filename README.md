@@ -1,4 +1,4 @@
-# Desklive 0.3 preview
+# Desklive 0.4 preview
 
 A live, procedural wallpaper for the primary Windows display. Nearby icons and widgets share sand or a cloud. Drop a folder in open water to grow an island. The WebGL 2 surface and Canvas artwork are generated locally without downloads.
 
@@ -12,9 +12,14 @@ A live, procedural wallpaper for the primary Windows display. Nearby icons and w
 
 | Scene | Motion and style |
 | --- | --- |
-| Beach | Plumeria has refracted light, flowers, submerged rocks and foliage. Jade ink has green washes, outlined stones and broken foam. Both feature wind, palms, gulls and paddlers. Choose left coast, right coast or islands only. |
-| Meadow | Breeze across the grass, a running girl with a kite, a cat, drifting clouds and shadows |
-| Ocean | Blue swells, whales, a rocking sailboat, gulls and clouds around files |
+| Beach · Tide pool | Close-up shallows, rocks, frangipani, drifting pink petals, fish and shore crabs under overhanging branches |
+| Beach · Archipelago | Palm islands, gulls, a sailing sloop and a smaller motorboat leaving wakes along their tracks |
+| Meadow | Trees and shrubs, grass, wildflowers and drifting leaves. Click to send a gust through the vegetation. |
+| Ocean | Blue swells, two whales, a sailboat, gulls and clouds around files |
+
+**Beach view** selects the camera. **Beach water** selects Plumeria or Jade Ink independently. **Beach layout** selects the side with a stretch of sand or a group of small islands. Islands only keeps just the ones built around icons and widgets. All combinations share the same saved widgets. The first launch after upgrading defaults to Tide pool.
+
+Click water in the demo or on the desktop to disturb the surface. Clicks add to a shared height field. Wavefronts interact, slow near shore and decay over several seconds. The solver sleeps when idle. Boats, fish and whales use a navigable water grid with extra clearance for their body, the tides and rocks. Paths are recalculated when geometry changes. A crowded desktop with no room to move may have fewer animals or boats.
 
 ## Widgets
 

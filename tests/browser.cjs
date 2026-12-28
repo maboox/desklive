@@ -53,7 +53,17 @@ const assert = require('node:assert/strict');
     await page.click('#openPanel');
     assert.equal(await page.locator('#panel').isVisible(),true);
     await page.selectOption('#themePick',{index:0});
-    await page.selectOption('#finish',{index:1});
+    await page.selectOption('#camera',{index:1});
+    for(const style of [0,1]){
+      await page.selectOption('#finish',{index:style});
+      assert.ok(await page.evaluate(()=>{
+        const m=scene.crew.find(m=>m.kind==='sloop');
+        if(!m||!wide||!scene.trees.length)return false;
+        disturb(scene,m.x,m.y,elapsed);draw(.04);
+        disturb(scene,m.x+30,m.y,elapsed);draw(.04);
+        return gl.getError()===gl.NO_ERROR && scene.water.life>6;
+      }));
+    }
     await page.click('[data-kind=time]');
     await page.selectOption('#shape','circle');
     const card=page.locator('.widget').first();
@@ -67,7 +77,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.widget img').count(),0);
     await page.click('#save');
     await page.reload();await page.waitForFunction(()=>ready);
-    assert.ok(await page.evaluate(()=>widgets.length===4 && ink && widgets[0].shape==='circle'));
+    assert.ok(await page.evaluate(()=>widgets.length===4 && wide && ink && widgets[0].shape==='circle'));
     await page.click('#openPanel');await page.click('#remove');await page.click('#cancel');
     assert.equal(await page.locator('.widget').count(),4);
     // Stand in for the Windows host to exercise normalized layout and pause messages.
@@ -92,6 +102,13 @@ const assert = require('node:assert/strict');
     assert.ok(await page.evaluate(()=>theme===1 && target.at(W*.3,400)<-45 && !raf));
     assert.equal(await page.locator('.widget svg').count(),1);
     assert.equal(await page.locator('#panel').isVisible(),false);
+    assert.ok(await page.evaluate(()=>{
+      const tree=scene.plants[0];
+      if(!tree)return false;
+      disturb(scene,tree.x+21,tree.y,elapsed);
+      draw(.23);
+      return scene.gusts.length===1 && scene.leaves.length>0 && gl.getError()===gl.NO_ERROR;
+    }));
     await page.goto(url+'?editor=1&aspect=2');
     await page.waitForFunction(()=>window.notice?.type==='ready');
     await page.evaluate(()=>{
@@ -100,10 +117,12 @@ const assert = require('node:assert/strict');
       send({type:'layout',icons:[[.05,.05,.05,.1]]});
     });
     assert.equal(await folders.count(),1);
+    await page.selectOption('#themePick',{index:0});
+    await page.selectOption('#camera',{index:1});
     await page.click('[data-kind=date]');
     await page.selectOption('#persian',{index:1});
     await page.click('#save');
-    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===1 && notice.widgets[0].persian));
+    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.widgets[0].persian));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

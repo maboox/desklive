@@ -59,3 +59,93 @@ test('right coast follows the same shape mirrored across the screen',()=>{
   const a=terrain(1800,[]),b=right(1800,[]);
   for(let y=0;y<1000;y+=50)assert.ok(Math.abs(a.at(132,y)-b.at(1668,y))<.01);
 });
+
+const objects=html.match(/<script id="objects">([\s\S]*?)<\/script>/)[1];
+const {pool,channel,mariner,equip,tick,windAt,disturb,setScene,coastalField}=new Function(
+  terrainScript+'\n'+objects+';return {pool,channel,mariner,equip,tick,windAt,disturb,coastalField,setScene:(i,v)=>{theme=i;wide=v}}')();
+
+test('two taps share a surface, interfere at their midpoint and settle smoothly',()=>{
+  const f=terrain(860,[],true);
+  const a=pool(860,f,[]),b=pool(860,f,[]),both=pool(860,f,[]);
+  a.tap(350,480);both.tap(350,480);
+  // Match the second drop shape by keeping the serial constant in the control.
+  b.tap(140,90);b.height.fill(0);b.past.fill(0);
+  for(let i=0;i<9;i++){a.advance(1/60);both.advance(1/60)}
+  const before=both.sample(320,480);
+  assert.notEqual(before,0);b.tap(510,480);both.tap(510,480);
+  assert.equal(before,both.sample(320,480));
+  let crossing=false;
+  for(let i=0;i<115;i++){
+    a.advance(1/60);b.advance(1/60);both.advance(1/60);
+    const v=a.sample(430,480),u=b.sample(430,480),actual=both.sample(430,480);
+    assert.ok(Math.abs(v+u-actual)<.00001);
+    if(Math.abs(v)>.001&&Math.abs(u)>.001)crossing=true;
+  }
+  assert.ok(crossing);
+  both.advance(4.95);assert.ok(both.intensity>0&&both.intensity<.05);
+  both.advance(.3);assert.equal(both.intensity,0);
+  assert.ok(both.height.every(x=>x===0));
+});
+
+test('dry sand and exposed rocks reject water impulses',()=>{
+  const f=terrain(1200,[{x:500,y:400,w:84,h:84}],true);
+  const water=pool(1200,f,[{x:357,y:800,s:42,wet:true}]);
+  assert.equal(water.tap(538,431),false);
+  assert.equal(water.tap(357,800),false);
+  assert.equal(water.tap(842,410),true);
+  water.advance(1.7);
+  assert.equal(water.sample(538,431),0);
+  assert.ok(water.height.every(Number.isFinite));
+});
+
+test('a sailing route keeps the entire hull in water around a blocking island',()=>{
+  const f=terrain(1720,[{x:715,y:374,w:268,h:223,pad:92}],true);
+  const lane=channel(1720,f,[],62);
+  const start={x:212,y:520},end={x:1470,y:520};
+  assert.ok(!lane.line(start,end));
+  const boat=mariner(lane,[start,end],43);
+  let minY=520,maxY=520,closest=Infinity;
+  for(let k=0;k<2000;k++){
+    boat.move(1/40);
+    assert.ok(lane.safe(boat.x,boat.y));
+    closest=Math.min(closest,Math.hypot(boat.x-end.x,boat.y-end.y));
+    minY=Math.min(minY,boat.y);maxY=Math.max(maxY,boat.y);
+  }
+  assert.ok(maxY>780||minY<211);
+  assert.ok(closest<16);
+  assert.equal(boat.next,0);
+});
+
+test('all marine actors replan around new widgets and use their own clearance',()=>{
+  const w=1700;
+  for(const [id,far] of [[0,true],[0,false],[2,false]]){
+    setScene(id,far);
+    const original={},f=coastalField(w,[],true);equip(original,w,f,null);
+    assert.equal(original.crew.length,id===2?3:2);
+    const ob=original.crew[0];
+    const changed={},next=coastalField(w,[{x:ob.x-64,y:ob.y-52,w:128,h:104,radius:52,pad:128}],true);
+    equip(changed,w,next,original);
+    assert.equal(changed.crew.length,original.crew.length);
+    assert.ok(changed.crew[0].escape);
+    for(let i=0;i<4800;i++){
+      tick(changed,1/30,i/30);
+      for(const actor of changed.crew)assert.ok(actor.lane.safe(actor.x,actor.y));
+    }
+    assert.ok(!changed.crew[0].escape);
+  }
+  setScene(0,false);
+});
+test('a disconnected channel cannot jump across a coast',()=>{
+  const f=terrain(1400,[{x:650,y:0,w:60,h:1000}],true);
+  const lane=channel(1400,f,[],62);
+  const path=lane.route({x:150,y:240},{x:1200,y:540});
+  assert.ok(path.length>0&&path.every(p=>p.x<650));
+});
+test('grass bends outward after the gust arrives and then recovers',()=>{
+  const scene={gusts:[]};
+  disturb(scene,300,300,1);
+  assert.equal(windAt(400,300,1.08,scene.gusts).force,0);
+  assert.ok(windAt(400,300,1.5,scene.gusts).x>.6);
+  assert.ok(windAt(200,300,1.5,scene.gusts).x<-.45);
+  assert.equal(windAt(400,300,3.8,scene.gusts).force,0);
+});
