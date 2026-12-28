@@ -24,7 +24,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/terrain.test.cjs
-      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5" "@fontsource/noto-naskh-arabic@5" "@fontsource/lalezar@5" "@fontsource/im-fell-english@5" "@fontsource/almendra-sc@5"
+      - run: node tools/prepare.cjs
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser.cjs
 
@@ -46,7 +47,8 @@ jobs:
           node-version: '22'
       - name: Render multi-resolution application icon
         run: |
-          npm install --no-save --ignore-scripts @resvg/resvg-js@2.6.2
+          npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5" "@fontsource/noto-naskh-arabic@5" "@fontsource/lalezar@5" "@fontsource/im-fell-english@5" "@fontsource/almendra-sc@5"
+          node tools/prepare.cjs
           node tools/icon.cjs
       - name: Publish self-contained Windows x64
         run: dotnet publish src/Desklive.csproj -c Release -r win-x64 --self-contained true -o portable
@@ -60,6 +62,27 @@ jobs:
           $check = Start-Process ./portable/Desklive.exe -ArgumentList '--check' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw "Package check failed" }
           Copy-Item README.md portable/
+      - name: Create and exercise the per-user upgrade installer
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler tools\desklive.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          $dir = "$env:RUNNER_TEMP\Old Desklive"
+          New-Item -ItemType Directory -Force "$dir\Beach" | Out-Null
+          Copy-Item portable\Desklive.exe,portable\Desklive.dll $dir
+          Set-Content "$dir\Beach\index.html" "previous version"
+          Set-Content "$dir\untouched.txt" "preserve"
+          $scene = "$env:LOCALAPPDATA\Desklive\scene-v3.json"
+          New-Item -ItemType Directory -Force (Split-Path $scene) | Out-Null
+          Set-Content $scene '{"index":1,"style":0,"layout":1,"widgets":[{"kind":"note","memo":"keep me"}]}'
+          $before = (Get-FileHash $scene).Hash
+          $run = Start-Process .\Desklive-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /LOG=upgrade.log" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Get-Content upgrade.log -Tail 25; throw 'Install failed' }
+          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.6.bak").Hash -ne $before) { throw 'Settings lost' }
+          if (!(Test-Path "$dir\untouched.txt") -or (Get-FileHash "$dir\Beach\index.html").Hash -ne (Get-FileHash portable\Beach\index.html).Hash) { throw 'Upgrade failed' }
+          if ((Start-Process "$dir\Desklive.exe" -ArgumentList '--check' -Wait -PassThru).ExitCode -ne 0) { throw 'Upgrade smoke check failed' }
       - name: Publish preview in this repository
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
@@ -71,7 +94,8 @@ jobs:
           Compress-Archive -Path ./portable/* -DestinationPath $archive
           Copy-Item src/Beach/index.html Desklive.html
           $checksum = (Get-FileHash $archive -Algorithm SHA256).Hash
-          $notes = "Extract the full ZIP and launch Desklive.exe. Double-click the tray icon for Desklive Studio. Explore Forest, Old Map, new clouds and grass, per-scene sliders, clock designs, notes, RSS and optional daily rotation and Windows sign-in. Desklive.html is the standalone interactive demo. ZIP SHA256 $checksum"
-          gh release create $tag $archive Desklive.html --target "$env:GITHUB_SHA" --prerelease --title "Desklive 0.5 · Preview $env:GITHUB_RUN_NUMBER" --notes "$notes"
+          $setupHash = (Get-FileHash Desklive-Setup.exe -Algorithm SHA256).Hash
+          $notes = "Exit Desklive from its tray menu. For an in-place upgrade run Desklive-Setup.exe and select your existing folder containing Desklive.exe. The installer backs up the saved layout. The ZIP is the portable alternative. News links, Persian fonts, calendar views, tabletop games, new map art and seasonal tide pools. Setup SHA256 $setupHash. ZIP SHA256 $checksum"
+          gh release create $tag $archive Desklive.html Desklive-Setup.exe --target "$env:GITHUB_SHA" --prerelease --title "Desklive 0.6 · Preview $env:GITHUB_RUN_NUMBER" --notes "$notes"
           if ($LASTEXITCODE -ne 0) { throw "Preview release failed" }
           "Download [Desklive-win-x64.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$archive)" >> $env:GITHUB_STEP_SUMMARY

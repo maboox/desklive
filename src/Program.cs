@@ -39,7 +39,7 @@ internal sealed class Wallpaper : Form
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
     private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
-        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0)
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match")
     {
         public string type => "settings";
         public bool Valid() => view is 0 or 1 && index is >= 0 and <= 4 && (counts==null || counts.Length<=6) && style is 0 or 1 && layout is >= 0 and <= 2 &&
@@ -70,7 +70,7 @@ internal sealed class Wallpaper : Form
         var menu = new ContextMenuStrip();
         try
         {
-            if (File.Exists(settingsFile) && new FileInfo(settingsFile).Length <= 196608 &&
+            if (File.Exists(settingsFile) && new FileInfo(settingsFile).Length <= 1048576 &&
                 JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile)) is { } saved && saved.Valid())
                 settings=saved;
         }
@@ -161,6 +161,8 @@ internal sealed class Wallpaper : Form
                 var root = msg.RootElement;
                 switch (root.GetProperty("type").GetString())
                 {
+                    case "openArticle":
+                        OpenArticle(root);break;
                     case "feed":
                         _=ReplyToFeed(core,root,false);break;
                     case "ready":
@@ -196,6 +198,8 @@ internal sealed class Wallpaper : Form
         }
         Check(themeMenu,settings.index); Check(viewMenu,settings.view); Check(styleMenu,settings.style); Check(coastMenu,settings.layout);
         viewMenu.Enabled=coastMenu.Enabled=styleMenu.Enabled=settings.index==0;
+        foreach(var key in new System.Collections.Generic.List<string>(articles.Keys))
+            if (!Array.Exists(settings.widgets,w=>OwnsFeed(w,key)))articles.Remove(key);
         tray.Text="Desklive · "+themes[settings.index];
         Send(JsonSerializer.Serialize(settings));
     }
@@ -226,16 +230,48 @@ internal sealed class Wallpaper : Form
         return value with { day=now, index=(value.index+n)%5 };
     }
 
+    private readonly System.Collections.Generic.Dictionary<string,Headlines.Packet> articles=new();
+    private Point? dragOrigin;
+    private long clickStamp, lastOpen, pointerDownAt;
+    private int clickNumber;
+
+    private static bool OwnsFeed(JsonElement w,string url)
+    {
+        if(!w.TryGetProperty("kind",out var kind)||kind.ValueKind!=JsonValueKind.String||kind.GetString()!="feed")return false;
+        if(!w.TryGetProperty("url",out var field)||field.ValueKind!=JsonValueKind.String)return false;
+        return Array.Exists(field.GetString()!.Split('\n',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries),line=>line==url);
+    }
+
+    // Only the most recent, short, un-dragged desktop click can open a fetched article.
+    private void OpenArticle(JsonElement root)
+    {
+        long now=Environment.TickCount64;
+        if (clickStamp==0 || now-clickStamp>1800 || now-lastOpen<750 || root.GetProperty("click").GetInt32()!=clickNumber)return;
+        clickStamp=0;
+        var url=root.GetProperty("url").GetString();
+        var link=root.GetProperty("link").GetString();
+        if(url==null||link==null||!articles.TryGetValue(url,out var packet)||
+           !Array.Exists(settings.widgets,w=>OwnsFeed(w,url))||!Array.Exists(packet.items,item=>item.link==link))return;
+        try
+        {
+            lastOpen=now;
+            Process.Start(new ProcessStartInfo(link){UseShellExecute=true});
+        }
+        catch(Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            tray.ShowBalloonTip(3000,"Desklive","Could not open this link in your browser.",ToolTipIcon.Warning);
+        }
+    }
+
     private async Task ReplyToFeed(CoreWebView2 core,JsonElement root,bool editing)
     {
         if (!root.TryGetProperty("url",out var field) || field.ValueKind!=JsonValueKind.String ||
             field.GetString() is not {Length: > 0 and <=640} url) return;
-        if (!editing && !Array.Exists(settings.widgets,w=>
-            w.TryGetProperty("kind",out var k) && k.ValueKind==JsonValueKind.String && k.GetString()=="feed" &&
-            w.TryGetProperty("url",out var u) && u.ValueKind==JsonValueKind.String && u.GetString()==url)) return;
+        if (!editing && !Array.Exists(settings.widgets,w=>OwnsFeed(w,url)))return;
         var reply=await Headlines.Request(url);
         if (stopping || (editing && editorCore!=core))return;
-        try { core.PostWebMessageAsJson(reply); }
+        if(!editing && Array.Exists(settings.widgets,w=>OwnsFeed(w,url)))articles[url]=reply;
+        try { core.PostWebMessageAsJson(JsonSerializer.Serialize(reply)); }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
     }
 
@@ -304,13 +340,19 @@ internal sealed class Wallpaper : Form
             core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=uri;
             core.WebMessageReceived+=(_,e)=>
             {
-                if (stopping || dialog.IsDisposed || e.Source!=uri || e.WebMessageAsJson.Length>196608) return;
+                if (stopping || dialog.IsDisposed || e.Source!=uri || e.WebMessageAsJson.Length>1048576) return;
                 using var msg=JsonDocument.Parse(e.WebMessageAsJson);
                 var root=msg.RootElement;
                 switch(root.GetProperty("type").GetString())
                 {
                     case "ready":
                         editorCore=core;
+                        using(var installed=new System.Drawing.Text.InstalledFontCollection())
+                        {
+                            var names=Array.ConvertAll(installed.Families,f=>f.Name);
+                            Array.Sort(names,StringComparer.CurrentCultureIgnoreCase);
+                            core.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="fonts",names}));
+                        }
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(settings));
                         if (lastLayout!=null) core.PostWebMessageAsJson(lastLayout);
                         break;
@@ -343,16 +385,26 @@ internal sealed class Wallpaper : Form
         if (stopping) return;
         try
         {
-            if (!blocked && !pause.Checked)
-            {
-                var point = Cursor.Position;
-                bool hit = Shell.LeftOnDesktop(point, desktop.List, out bool down);
-                if (hit && !pressed && screen.Contains(point))
-                    Send(JsonSerializer.Serialize(new { type="ripple", x=(point.X-screen.Left)/(double)screen.Width,
-                        y=(point.Y-screen.Top)/(double)screen.Height }));
-                pressed=down;
-            }
+            var point = Cursor.Position;
+            bool hit=Shell.LeftOnDesktop(point,desktop.List,out bool down);
             long now=Environment.TickCount64;
+            if(!blocked && screen.Contains(point) && hit)
+            {
+                if(down&&!pressed){dragOrigin=point;pointerDownAt=now;}
+                if(dragOrigin is Point start)
+                {
+                    if(Math.Abs(point.X-start.X)>4 || Math.Abs(point.Y-start.Y)>4)dragOrigin=null;
+                    else if(!down && pressed && now-pointerDownAt<=700)
+                    {
+                        clickStamp=now;
+                        Send(JsonSerializer.Serialize(new { type="tap",click=++clickNumber,
+                            x=(point.X-screen.Left)/(double)screen.Width,y=(point.Y-screen.Top)/(double)screen.Height }));
+                    }
+                }
+            }
+            else dragOrigin=null;
+            if(!down)dragOrigin=null;
+            pressed=down;
             if (now < nextScan) return;
             nextScan=now+620;
             if (editor==null && settings.daily && settings.day!=Today) Save(Advance(settings),true);
@@ -362,7 +414,7 @@ internal sealed class Wallpaper : Form
             }
             bool covered=Shell.Covered(screen,Handle);
             if (blocked != covered) { blocked=covered;State(); }
-            if (scanning || (blocked || pause.Checked) && editorCore==null) return;
+            if (scanning || blocked && editorCore==null) return;
             scanning=true;
             try
             {

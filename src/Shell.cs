@@ -105,7 +105,7 @@ internal static class Shell
     internal static bool LeftOnDesktop(Point pt, nint list, out bool down)
     {
         down = GetAsyncKeyState(1) < 0;
-        return down && WindowFromPoint(pt) == list;
+        return WindowFromPoint(pt) == list;
     }
 
     // Runs on an MTA worker thread. Cache only geometry and never request an

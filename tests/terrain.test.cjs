@@ -175,3 +175,27 @@ test('a map inlet surrounds a widget while leaving the interior as land',()=>{
   const f=coastalField(1760,[{x:780,y:420,w:240,h:120}],true);
   assert.ok(f.at(910,490)<-50&&f.at(1400,540)>0&&f.at(22,400)<0);
 });
+
+const widgetRules=html.slice(html.indexOf('const cities={'),html.indexOf("el('addEvent').onclick"));
+const gameRules=html.slice(html.indexOf('function xoState('),html.indexOf('function gamePage('));
+const {calendarParts,monthStart,xoState,dotState}=new Function(widgetRules+gameRules+
+  ';return {calendarParts,monthStart,xoState,dotState}')();
+test('a completed box earns another edge and a double closure scores both boxes',()=>{
+  const moves=[0,4,20,1,5,22,21];
+  const s=dotState(moves);
+  assert.deepEqual(s.score,{A:2,B:0});assert.equal(s.turn,'A');
+  assert.equal(dotState(Array.from({length:40},(_,i)=>i)).over,true);
+});
+test('both diagonals and tied games in tic-tac-toe',()=>{
+  assert.deepEqual(xoState([0,2,4,1,8]).win,[0,4,8]);
+  assert.deepEqual(xoState([0,2,1,4,5,6]).win,[2,4,6]);
+  const draw=xoState([0,4,1,2,6,3,5,7,8]);
+  assert.ok(draw.over&&!draw.win);
+});
+test('month controls cross Persian new year, leap years and Gregorian months',()=>{
+  const stamp=Date.UTC(2025,2,21)/86400000;
+  assert.equal(calendarParts(stamp,true).day,1);
+  assert.equal(monthStart(stamp,true,-1),stamp-30);
+  assert.equal(monthStart(stamp,true,1),stamp+31);
+  assert.equal(monthStart(Date.UTC(2024,2,1)/86400000,false,-1),Date.UTC(2024,1,1)/86400000);
+});

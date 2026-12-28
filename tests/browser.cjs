@@ -93,12 +93,54 @@ const assert = require('node:assert/strict');
     await page.click('#openPanel');await page.click('[data-tab=tools]');
     assert.ok(await page.evaluate(()=>counts[5].boats===3 && widgets[0].family==='Tahoma' && widgets[0].italic));
     for (const kind of ['year','progress','countdown','world','feed'])await page.click('[data-kind='+kind+']');
-    assert.deepEqual(await page.evaluate(()=>parseFeed('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A &amp; B</title></entry></feed>')),['A & B']);
-    await page.route('https://example.org/news.xml',r=>r.fulfill({contentType:'application/rss+xml',headers:{'Access-Control-Allow-Origin':'*'},body:'<rss><channel><item><title>خبر امروز</title></item></channel></rss>'}));
+    assert.deepEqual(await page.evaluate(()=>parseFeed('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A &amp; B</title></entry></feed>','https://example.org/news').items.map(a=>a.title)),['A & B']);
+    await page.route('https://example.org/news.xml',r=>r.fulfill({contentType:'application/rss+xml',headers:{'Access-Control-Allow-Origin':'*'},body:'<rss><channel><title>Example</title><item><title>خبر امروز</title><link>/story</link></item></channel></rss>'}));
     await page.fill('#url','https://example.org/news.xml');await page.click('#readFeed');
     await page.waitForFunction(()=>document.querySelector('.headline')?.textContent==='خبر امروز');
+    assert.ok(await page.evaluate(()=>{
+      const a=widgets.at(-1),story=()=>currentHeadlines.get(a);
+      if(story().link!=='https://example.org/story'||story().source!=='Example')return false;
+      a.url+='\nhttps://second.example/rss';
+      feeds.set('https://second.example/rss',{items:[{title:'Another',link:null}],source:'Second'});
+      a.interval=5;
+      return headline(a,4000).source==='Example'&&headline(a,5000).source==='Second'
+        && !parseFeed('<rss><channel><item><title>A</title><link>file:///bad</link></item></channel></rss>','https://example.org/').items[0].link;
+    }));
     await page.click('#remove');await page.click('#cancel');
     assert.equal(await page.locator('.widget').count(),4);
+    assert.ok(await page.evaluate(async()=>{
+      await document.fonts.ready;
+      return ['Vazirmatn','Lalezar','Noto Naskh Arabic'].every(s=>[...document.fonts].some(f=>f.family.replace(/["']/g,'')===s&&f.status==='loaded'));
+    }));
+    const features=await page.evaluate(()=>{
+      const checks=[];
+      function test(o){
+        applySettings({index:1,layout:1,widgets:[{x:.5,y:.5,...o}]});
+        return widgets[0];
+      }
+      function click(cmd){document.querySelector('[data-action="'+cmd+'"]').click()}
+      const o=test({kind:'date',dateView:'month',persian:true});
+      checks.push(document.querySelectorAll('.week div').length===49);
+      click('next');checks.push(dateOffsets.get(o)===1);
+      const prayer=test({kind:'date',dateView:'prayer',persian:true});
+      checks.push(cityTimes(prayer,dayStamp()).filter(r=>Number.isFinite(r[1]?.getTime())).length>=6);
+      checks.push(document.querySelectorAll('.prayer').length===7);
+      const xo=test({kind:'xo'});
+      for(const i of [0,3,1,4,2])click('move-'+i);
+      checks.push(document.querySelectorAll('[data-win]').length===3);
+      click('undo');checks.push(!xoState(playState.get(xo).moves).over);
+      const boxes=test({kind:'dots'});
+      for(const i of [0,20,4,21])click('move-'+i);
+      checks.push(dotState(playState.get(boxes).moves).score.B===1);
+      const chess=test({kind:'chess'});
+      click('move-e2');click('move-e5');checks.push(playState.get(chess).board.turn()==='w');
+      click('move-e2');click('move-e4');checks.push(playState.get(chess).board.turn()==='b');
+      click('undo');checks.push(playState.get(chess).board.turn()==='w');
+      const counter=test({kind:'counter'});click('plus');checks.push(playState.get(counter).tally===1);
+      const focus=test({kind:'focus'});click('run');checks.push(playState.get(focus).until>Date.now());click('run');
+      return checks;
+    });
+    assert.ok(features.every(Boolean),JSON.stringify(features));
     // Stand in for the Windows host to exercise normalized layout and pause messages.
     await page.addInitScript(()=>{
       window.chrome ??= {};
@@ -128,6 +170,18 @@ const assert = require('node:assert/strict');
       draw(.23);
       return scene.gusts.length===1 && scene.leaves.length>0 && gl.getError()===gl.NO_ERROR;
     }));
+    assert.ok(await page.evaluate(()=>{
+      const send=data=>chrome.webview.dispatchEvent(new MessageEvent('message',{data}));
+      const url='https://example.org/news.xml';
+      send({type:'layout',icons:[]});
+      send({type:'settings',index:1,layout:1,widgets:[{kind:'feed',x:.5,y:.5,url}]});
+      send({type:'headlines',url,items:[{link:'https://example.org/story',title:'Test'}],source:'Daily'});
+      send({type:'tap',x:.5,y:.5,click:4});
+      const ok=notice.type==='openArticle'&&notice.link==='https://example.org/story'&&notice.click===4;
+      send({type:'layout',icons:[[.49,.49,.1,.1]]});
+      send({type:'tap',x:.5,y:.5,click:5});
+      return ok&&notice.click===4;
+    }));
     await page.goto(url+'?editor=1&aspect=2');
     await page.waitForFunction(()=>window.notice?.type==='ready');
     await page.evaluate(()=>{
@@ -137,13 +191,14 @@ const assert = require('node:assert/strict');
     });
     assert.equal(await folders.count(),1);
     await page.selectOption('#themePick',{index:0});
+    await page.selectOption('#season','sakura');await page.selectOption('#drift','maple');
     await page.selectOption('#camera',{index:1});
     await page.click('[data-tab=tools]');
     await page.click('[data-kind=date]');
     await page.selectOption('#persian',{index:1});
     await page.click('[data-tab=prefs]');await page.check('#daily');await page.check('#startup');
     await page.click('#save');
-    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.widgets[0].persian && notice.daily && notice.startup));
+    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.season==="sakura" && notice.drift==="maple" && notice.widgets[0].persian && notice.daily && notice.startup));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
