@@ -18,16 +18,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - run: node --test tests/terrain.test.cjs
-      - run: npm install --no-save --ignore-scripts playwright@1.56.1 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5" "@fontsource/noto-naskh-arabic@5" "@fontsource/lalezar@5" "@fontsource/im-fell-english@5" "@fontsource/almendra-sc@5"
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
       - run: node tools/prepare.cjs
       - run: npx playwright install --with-deps chromium
+      - run: node tools/gallery.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wallpaper-gallery
+          path: gallery/*.jpg
+          if-no-files-found: error
+          retention-days: 7
       - run: node tests/browser.cjs
 
   windows:
@@ -37,18 +44,18 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - name: Render multi-resolution application icon
         run: |
-          npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5" "@fontsource/noto-naskh-arabic@5" "@fontsource/lalezar@5" "@fontsource/im-fell-english@5" "@fontsource/almendra-sc@5"
+          npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
           node tools/prepare.cjs
           node tools/icon.cjs
       - name: Publish self-contained Windows x64
@@ -81,6 +88,6 @@ jobs:
           $before = (Get-FileHash $scene).Hash
           $run = Start-Process .\Desklive-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /LOG=upgrade.log" -Wait -PassThru
           if ($run.ExitCode -ne 0) { Get-Content upgrade.log -Tail 25; throw 'Install failed' }
-          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.6.bak").Hash -ne $before) { throw 'Settings lost' }
+          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.7.bak").Hash -ne $before) { throw 'Settings lost' }
           if (!(Test-Path "$dir\untouched.txt") -or (Get-FileHash "$dir\Beach\index.html").Hash -ne (Get-FileHash portable\Beach\index.html).Hash) { throw 'Upgrade failed' }
           if ((Start-Process "$dir\Desklive.exe" -ArgumentList '--check' -Wait -PassThru).ExitCode -ne 0) { throw 'Upgrade smoke check failed' }

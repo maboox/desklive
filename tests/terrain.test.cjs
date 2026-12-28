@@ -199,3 +199,29 @@ test('month controls cross Persian new year, leap years and Gregorian months',()
   assert.equal(monthStart(stamp,true,1),stamp+31);
   assert.equal(monthStart(Date.UTC(2024,2,1)/86400000,false,-1),Date.UTC(2024,1,1)/86400000);
 });
+const {boardBot}=new Function(gameRules+';return {boardBot}')();
+test('a defensive bot can block, win and finish boxes',()=>{
+  assert.equal(boardBot('xo',[0,4,1],'hard'),2);
+  assert.equal(boardBot('xo',[0,3,1,4,8],'normal'),5);
+  assert.equal(boardBot('dots',[0,4,20],'hard'),21);
+  assert.ok(![0,4,20,21].includes(boardBot('dots',[0,4,18],'hard')));
+});
+const streets=new Function(terrainScript+objects+';return {streetPlan,traffic,dropBall,carPose,atlas}')();
+test('road corridors exclude icon rectangles and moving cars queue behind a tap',()=>{
+  const anchor={x:390,y:200,w:165,h:248};
+  const city=streets.streetPlan(1780,[anchor]);
+  assert.ok(city.roads.length>30&&city.lots.some(l=>l.park));
+  for(const {a,b} of city.roads){
+    assert.ok(a.x>=589||b.x<=356||a.y>=482||b.y<=166);
+  }
+  const e=city.roads.find(e=>e.len>=200&&e.dx&&e.a.x>0);
+  const car={s:40,e,v:28,speed:30},behind={s:4,e,v:28,speed:30};
+  Object.assign(city,{cars:[car,behind],balls:[],random:()=>0});
+  streets.dropBall(city,e.a.x+115,e.a.y);
+  for(let i=0;i<300;i++)streets.traffic(city,1/60,i/60);
+  assert.ok(car.s<=89&&car.v<1&&car.s-behind.s>=25&&behind.v<1);
+  for(let i=300;i<560;i++)streets.traffic(city,1/60,i/60);
+  assert.ok(car.s>115&&city.balls.length===0);
+  const v=streets.atlas(1780);
+  assert.deepEqual(v.inverse(890,500),[v.L/2,v.L/2]);
+});

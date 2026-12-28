@@ -39,14 +39,14 @@ internal sealed class Wallpaper : Form
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
     private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
-        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match")
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="")
     {
         public string type => "settings";
-        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 4 && (counts==null || counts.Length<=6) && style is 0 or 1 && layout is >= 0 and <= 2 &&
+        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 6 && (counts==null || counts.Length<=8) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
             widgets is { Length: <= 12 } && Array.TrueForAll(widgets,w => w.ValueKind == JsonValueKind.Object);
     }
     private Settings settings = new(0,0,2,[]);
-    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map"];
+    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map","City","Desk"];
     private readonly ToolStripMenuItem themeMenu = new("Theme");
     private readonly ToolStripMenuItem viewMenu = new("Beach view");
     private readonly ToolStripMenuItem styleMenu = new("Beach water");
@@ -226,8 +226,8 @@ internal sealed class Wallpaper : Form
     private static Settings Advance(Settings value)
     {
         int now=Today;
-        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%5 : 0;
-        return value with { day=now, index=(value.index+n)%5 };
+        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%7 : 0;
+        return value with { day=now, index=(value.index+n)%7 };
     }
 
     private readonly System.Collections.Generic.Dictionary<string,Headlines.Packet> articles=new();

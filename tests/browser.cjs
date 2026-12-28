@@ -36,7 +36,7 @@ const assert = require('node:assert/strict');
     assert.equal(await folders.count(),9);
     await page.keyboard.press('h');
     await page.waitForFunction(()=>blend===1);
-    for (let i=1;i<=4;i++){
+    for (let i=1;i<=6;i++){
       await page.keyboard.press('Digit'+(i+1));
       const ok=await page.evaluate(i=>{
         draw(0);
@@ -141,6 +141,33 @@ const assert = require('node:assert/strict');
       return checks;
     });
     assert.ok(features.every(Boolean),JSON.stringify(features));
+    for(const [kind,difficulty,seq] of [['xo','normal',['4']],['dots','easy',['0']],['chess','hard',['e2','e4']]]){
+      await page.evaluate(({kind,difficulty,seq})=>{
+        applySettings({index:5,widgets:[{kind,opponent:'bot',difficulty}]});
+        for(const cell of seq)document.querySelector('[data-action="move-'+cell+'"]').click();
+      },{kind,difficulty,seq});
+      await page.waitForFunction(()=>{
+        const g=playState.get(widgets[0]);
+        return (g.board?g.board.history():g.moves).length===2;
+      });
+      assert.ok(await page.evaluate(()=>{
+        const g=playState.get(widgets[0]);
+        document.querySelector('[data-action="undo"]').click();
+        return !(g.board?g.board.history():g.moves).length;
+      }));
+    }
+    await page.evaluate(()=>{
+      openEditor();choose(6);addWidget('xo');
+      if(widgets.at(-1).opponent!=='bot')throw Error('Missing computer player');
+      el('difficulty').value='hard';el('difficulty').dispatchEvent(new Event('input'));
+      if(widgets.at(-1).difficulty!=='hard')throw Error('Difficulty not applied');
+    });
+    const data=await page.evaluate(()=>art.toDataURL('image/jpeg',.65).split(',')[1]);
+    await page.setInputFiles('#photoFile',{name:'sample.jpg',mimeType:'image/jpeg',buffer:Buffer.from(data,'base64')});
+    await page.waitForFunction(()=>framedImage?.naturalWidth===480);
+    assert.ok(await page.evaluate(()=>settings().photo.startsWith('data:image/jpeg;base64,')&&scene.photo&&scene.laptop));
+    await page.evaluate(()=>done(false));
+    assert.ok(await page.evaluate(()=>!memoryPhoto&&theme===5));
     // Stand in for the Windows host to exercise normalized layout and pause messages.
     await page.addInitScript(()=>{
       window.chrome ??= {};
