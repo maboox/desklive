@@ -41,6 +41,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Render multi-resolution application icon
+        run: |
+          npm install --no-save --ignore-scripts @resvg/resvg-js@2.6.2
+          node tools/icon.cjs
       - name: Publish self-contained Windows x64
         run: dotnet publish src/Desklive.csproj -c Release -r win-x64 --self-contained true -o portable
       - name: Check portable package
@@ -64,7 +71,7 @@ jobs:
           Compress-Archive -Path ./portable/* -DestinationPath $archive
           Copy-Item src/Beach/index.html Desklive.html
           $checksum = (Get-FileHash $archive -Algorithm SHA256).Hash
-          $notes = "Extract the full ZIP and launch Desklive.exe. Double-click the Desklive tray icon to choose a Beach view and water style or try wind in Meadow. Desklive.html is the standalone interactive demo. ZIP SHA256 $checksum"
-          gh release create $tag $archive Desklive.html --target "$env:GITHUB_SHA" --prerelease --title "Desklive 0.4 · Preview $env:GITHUB_RUN_NUMBER" --notes "$notes"
+          $notes = "Extract the full ZIP and launch Desklive.exe. Double-click the tray icon for Desklive Studio. Explore Forest, Old Map, new clouds and grass, per-scene sliders, clock designs, notes, RSS and optional daily rotation and Windows sign-in. Desklive.html is the standalone interactive demo. ZIP SHA256 $checksum"
+          gh release create $tag $archive Desklive.html --target "$env:GITHUB_SHA" --prerelease --title "Desklive 0.5 · Preview $env:GITHUB_RUN_NUMBER" --notes "$notes"
           if ($LASTEXITCODE -ne 0) { throw "Preview release failed" }
           "Download [Desklive-win-x64.zip](https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$archive)" >> $env:GITHUB_STEP_SUMMARY

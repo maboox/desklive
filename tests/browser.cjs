@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
   const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   try {
     const page=await browser.newPage({deviceScaleFactor:0.625,viewport:{width:960,height:540}});
+    page.setDefaultTimeout(60000);
     const errors=[];
     page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
     const url=pathToFileURL('src/Beach/index.html').href;
@@ -35,7 +36,7 @@ const assert = require('node:assert/strict');
     assert.equal(await folders.count(),9);
     await page.keyboard.press('h');
     await page.waitForFunction(()=>blend===1);
-    for (let i=1;i<=2;i++){
+    for (let i=1;i<=4;i++){
       await page.keyboard.press('Digit'+(i+1));
       const ok=await page.evaluate(i=>{
         draw(0);
@@ -64,13 +65,22 @@ const assert = require('node:assert/strict');
         return gl.getError()===gl.NO_ERROR && scene.water.life>6;
       }));
     }
+    await page.locator('#density-boats').evaluate(n=>{n.value=3;n.dispatchEvent(new Event('change'))});
+    assert.ok(await page.evaluate(()=>scene.crew.length===3&&counts[2].boats===1));
+    await page.click('[data-tab=tools]');
     await page.click('[data-kind=time]');
+    await page.click('#align button[title=Center]');
+    assert.ok(await page.evaluate(()=>widgets[0].x===.5 && widgets[0].y===.5));
+    await page.selectOption('#skin','astral');
+    await page.selectOption('#family','Tahoma');
+    await page.check('#italic');
+    assert.equal(await page.locator('.widget').first().getAttribute('data-skin'),'astral');
     await page.selectOption('#shape','circle');
     const card=page.locator('.widget').first();
     const b=await card.boundingBox();
     assert.ok(Math.abs(b.width-b.height)<1);
     await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
-    await page.mouse.down();await page.mouse.move(222,255,{steps:4});await page.mouse.up();
+    await page.mouse.down();await page.mouse.move(160,255,{steps:4});await page.mouse.up();
     assert.ok(await page.evaluate(()=>ink && widgets[0].x<.4 && target.at(widgets[0].x*W,widgets[0].y*1000)<-45));
     for (const kind of ['dial','date','note'])await page.click('[data-kind='+kind+']');
     await page.fill('#memo','<img> یادداشت');
@@ -78,7 +88,14 @@ const assert = require('node:assert/strict');
     await page.click('#save');
     await page.reload();await page.waitForFunction(()=>ready);
     assert.ok(await page.evaluate(()=>widgets.length===4 && wide && ink && widgets[0].shape==='circle'));
-    await page.click('#openPanel');await page.click('#remove');await page.click('#cancel');
+    await page.click('#openPanel');await page.click('[data-tab=tools]');
+    assert.ok(await page.evaluate(()=>counts[5].boats===3 && widgets[0].family==='Tahoma' && widgets[0].italic));
+    for (const kind of ['year','progress','countdown','world','feed'])await page.click('[data-kind='+kind+']');
+    assert.deepEqual(await page.evaluate(()=>parseFeed('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>A &amp; B</title></entry></feed>')),['A & B']);
+    await page.route('https://example.org/news.xml',r=>r.fulfill({contentType:'application/rss+xml',headers:{'Access-Control-Allow-Origin':'*'},body:'<rss><channel><item><title>خبر امروز</title></item></channel></rss>'}));
+    await page.fill('#url','https://example.org/news.xml');await page.click('#readFeed');
+    await page.waitForFunction(()=>document.querySelector('.headline')?.textContent==='خبر امروز');
+    await page.click('#remove');await page.click('#cancel');
     assert.equal(await page.locator('.widget').count(),4);
     // Stand in for the Windows host to exercise normalized layout and pause messages.
     await page.addInitScript(()=>{
@@ -119,10 +136,12 @@ const assert = require('node:assert/strict');
     assert.equal(await folders.count(),1);
     await page.selectOption('#themePick',{index:0});
     await page.selectOption('#camera',{index:1});
+    await page.click('[data-tab=tools]');
     await page.click('[data-kind=date]');
     await page.selectOption('#persian',{index:1});
+    await page.click('[data-tab=prefs]');await page.check('#daily');await page.check('#startup');
     await page.click('#save');
-    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.widgets[0].persian));
+    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.widgets[0].persian && notice.daily && notice.startup));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

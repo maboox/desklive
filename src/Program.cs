@@ -19,7 +19,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (!File.Exists(Page)) return 2;
-        if (Array.Exists(args, x => x == "--check")) return 0;
+        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() ? 0 : 3;
         ApplicationConfiguration.Initialize();
         using var mutex = new Mutex(true, @"Local\Desklive.Cayo", out bool first);
         if (!first) return 0;
@@ -31,21 +31,22 @@ internal static class Program
 internal sealed class Wallpaper : Form
 {
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0,132,161) };
-    private readonly NotifyIcon tray = new() { Text = "Desklive · Beach", Icon = SystemIcons.Application };
+    private readonly NotifyIcon tray = new() { Text = "Desklive · Beach", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application };
     private readonly Timer timer = new() { Interval = 16 };
     private readonly ToolStripMenuItem pause = new("Pause") { CheckOnClick = true };
     private readonly ToolStripMenuItem eco = new("Limit to 30 FPS") { CheckOnClick = true };
     private readonly Rectangle screen = Screen.PrimaryScreen!.Bounds;
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
-    private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0)
+    private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0)
     {
         public string type => "settings";
-        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 2 && style is 0 or 1 && layout is >= 0 and <= 2 &&
+        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 4 && (counts==null || counts.Length<=6) && style is 0 or 1 && layout is >= 0 and <= 2 &&
             widgets is { Length: <= 12 } && Array.TrueForAll(widgets,w => w.ValueKind == JsonValueKind.Object);
     }
     private Settings settings = new(0,0,2,[]);
-    private readonly string[] themes = ["Beach","Meadow","Ocean"];
+    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map"];
     private readonly ToolStripMenuItem themeMenu = new("Theme");
     private readonly ToolStripMenuItem viewMenu = new("Beach view");
     private readonly ToolStripMenuItem styleMenu = new("Beach water");
@@ -69,12 +70,14 @@ internal sealed class Wallpaper : Form
         var menu = new ContextMenuStrip();
         try
         {
-            if (File.Exists(settingsFile) && new FileInfo(settingsFile).Length <= 65536 &&
+            if (File.Exists(settingsFile) && new FileInfo(settingsFile).Length <= 196608 &&
                 JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile)) is { } saved && saved.Valid())
                 settings=saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        menu.Items.Add("Widgets && appearance…", null, (_,_) => OpenEditor());
+        settings=Advance(settings with { startup=AtSignIn() });
+        Icon=tray.Icon;
+        menu.Items.Add("Open Desklive Studio…", null, (_,_) => OpenEditor());
         tray.DoubleClick += (_,_) => OpenEditor();
         void AddChoices(ToolStripMenuItem group, string[] labels, Func<int,Settings> change)
         {
@@ -158,6 +161,8 @@ internal sealed class Wallpaper : Form
                 var root = msg.RootElement;
                 switch (root.GetProperty("type").GetString())
                 {
+                    case "feed":
+                        _=ReplyToFeed(core,root,false);break;
                     case "ready":
                         ready=true;lastLayout=null;nextScan=0;ApplySettings();State();timer.Start();break;
                     case "error":
@@ -195,17 +200,69 @@ internal sealed class Wallpaper : Form
         Send(JsonSerializer.Serialize(settings));
     }
 
-    private bool Save(Settings value)
+    private const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
+    private static bool AtSignIn()
+    {
+        try
+        {
+            using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue("Desklive") is string cmd && cmd.Length>0;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static void SetSignIn(bool enable)
+    {
+        using var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey,true);
+        if (enable) key.SetValue("Desklive","\""+Application.ExecutablePath+"\"");
+        else key.DeleteValue("Desklive",false);
+    }
+
+    private static int Today => DateOnly.FromDateTime(DateTime.Now).DayNumber;
+    private static Settings Advance(Settings value)
+    {
+        int now=Today;
+        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%5 : 0;
+        return value with { day=now, index=(value.index+n)%5 };
+    }
+
+    private async Task ReplyToFeed(CoreWebView2 core,JsonElement root,bool editing)
+    {
+        if (!root.TryGetProperty("url",out var field) || field.ValueKind!=JsonValueKind.String ||
+            field.GetString() is not {Length: > 0 and <=640} url) return;
+        if (!editing && !Array.Exists(settings.widgets,w=>
+            w.TryGetProperty("kind",out var k) && k.ValueKind==JsonValueKind.String && k.GetString()=="feed" &&
+            w.TryGetProperty("url",out var u) && u.ValueKind==JsonValueKind.String && u.GetString()==url)) return;
+        var reply=await Headlines.Request(url);
+        if (stopping || (editing && editorCore!=core))return;
+        try { core.PostWebMessageAsJson(reply); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+    }
+
+    private bool Save(Settings value, bool automatic=false)
     {
         if (!value.Valid()) return false;
+        value=value with {day=Today};
+        bool changed=false;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
             File.WriteAllText(settingsFile+".tmp",JsonSerializer.Serialize(value));
+            if (value.startup!=settings.startup)
+            {
+                SetSignIn(value.startup);
+                changed=true;
+            }
             File.Move(settingsFile+".tmp",settingsFile,true);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            if(changed)
+            {
+                try { SetSignIn(settings.startup); }
+                catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            }
+            if (automatic) { settings=value;ApplySettings();return false; }
             MessageBox.Show("Could not save your layout. "+ex.Message,"Desklive");
             return false;
         }
@@ -224,7 +281,7 @@ internal sealed class Wallpaper : Form
         }
         var bounds=Screen.PrimaryScreen!.WorkingArea;
         var dialog=new Form {
-            Text="Desklive · Widgets & appearance", StartPosition=FormStartPosition.CenterScreen,
+            Icon=tray.Icon, Text="Desklive Studio", StartPosition=FormStartPosition.CenterScreen,
             MinimumSize=new Size(650,440),BackColor=Color.FromArgb(13,25,33),
             Size=new Size(Math.Min(1390,bounds.Width*9/10),Math.Min(860,bounds.Height*9/10))
         };
@@ -247,7 +304,7 @@ internal sealed class Wallpaper : Form
             core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=uri;
             core.WebMessageReceived+=(_,e)=>
             {
-                if (stopping || dialog.IsDisposed || e.Source!=uri || e.WebMessageAsJson.Length>65536) return;
+                if (stopping || dialog.IsDisposed || e.Source!=uri || e.WebMessageAsJson.Length>196608) return;
                 using var msg=JsonDocument.Parse(e.WebMessageAsJson);
                 var root=msg.RootElement;
                 switch(root.GetProperty("type").GetString())
@@ -257,6 +314,8 @@ internal sealed class Wallpaper : Form
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(settings));
                         if (lastLayout!=null) core.PostWebMessageAsJson(lastLayout);
                         break;
+                    case "feed":
+                        _=ReplyToFeed(core,root,true);break;
                     case "settings":
                         if (root.Deserialize<Settings>() is { } changes && Save(changes)) dialog.Close();
                         break;
@@ -296,6 +355,7 @@ internal sealed class Wallpaper : Form
             long now=Environment.TickCount64;
             if (now < nextScan) return;
             nextScan=now+620;
+            if (editor==null && settings.daily && settings.day!=Today) Save(Advance(settings),true);
             if (!Shell.IsWindow(desktop.Background) || !Shell.IsWindow(desktop.List) || Screen.PrimaryScreen?.Bounds != screen)
             {
                 Close();return;

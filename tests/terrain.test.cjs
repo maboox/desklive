@@ -149,3 +149,29 @@ test('grass bends outward after the gust arrives and then recovers',()=>{
   assert.ok(windAt(200,300,1.5,scene.gusts).x<-.45);
   assert.equal(windAt(400,300,3.8,scene.gusts).force,0);
 });
+
+test('offshore ripples disturb less area and settle sooner',()=>{
+  const f=terrain(860,[],true);
+  const a=pool(860,f,[]),b=pool(860,f,[],null,true);
+  for(const field of [a,b]){
+    field.tap(430,500);
+    for(let i=0;i<60;i++)field.advance(1/60);
+  }
+  const area=field=>field.height.filter(x=>Math.abs(x)>1e-4).length;
+  assert.ok(area(b)>0 && area(b)<area(a)*.55);
+  assert.ok(b.life<a.life);
+});
+
+test('density profiles are separate, bounded and allow zero',()=>{
+  const result=new Function(terrainScript+`
+    counts=densities([{fish:-4},{flowers:1},{boats:88,clouds:0},null,{}, {boats:0}]);
+    theme=2;const sea=[amount('boats'),amount('clouds')];
+    theme=0;wide=true;return [sea,amount('boats'),counts[0].fish,counts[1].flowers,counts[3].pines]`)();
+  assert.deepEqual(result,[[5,0],0,0,1,81]);
+});
+
+test('a map inlet surrounds a widget while leaving the interior as land',()=>{
+  setScene(4,false);
+  const f=coastalField(1760,[{x:780,y:420,w:240,h:120}],true);
+  assert.ok(f.at(910,490)<-50&&f.at(1400,540)>0&&f.at(22,400)<0);
+});
