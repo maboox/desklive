@@ -298,7 +298,8 @@ const assert = require('node:assert/strict');
     await page.addInitScript(()=>{
       const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){
-        return type==='webgl2'?null:get.call(this,type,...args);
+        if(type!=='webgl2')return get.call(this,type,...args);
+        return location.search.includes('lost')?{createProgram:()=>({}),createShader:()=>null}:null;
       };
     });
     await page.reload();
@@ -311,6 +312,9 @@ const assert = require('node:assert/strict');
       }
       return scene.koi.length>0;
     }),'Mac fallback failed');
+    await page.goto(url+'?lost');
+    await page.waitForFunction(()=>window.macNotice?.type==='ready');
+    assert.ok(await page.evaluate(()=>mac&&!gl&&ready&&ocean.hidden));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

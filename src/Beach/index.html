@@ -3084,7 +3084,7 @@ const editor=native&&params.has('editor');
 let islands=!!native;
 const preset=el('layoutMode');
 const ocean=el('ocean'),art=el('art'),ctx=art.getContext('2d');
-const gl=ocean.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
+let gl=ocean.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
 function fail(e){
   const msg=e.message||String(e);
   el('icons').replaceChildren();document.querySelector('output').hidden=false;
@@ -3093,23 +3093,34 @@ function fail(e){
 }
 window.addEventListener('error',e=>fail(e.error||e.message));
 if(!gl&&!mac)throw new Error('Desklive needs WebGL 2. Enable hardware acceleration and reopen Desklive.');
-ocean.addEventListener('webglcontextlost',e=>{e.preventDefault();stop()});
-ocean.addEventListener('webglcontextrestored',()=>location.reload());
-const program=gl?.createProgram();
+// Some virtual Macs expose a context but cannot allocate shaders. Only
+// install the context-loss listeners after the GPU program actually works.
+let program;
 function shader(type,id){
   const s=gl.createShader(type);
+  if(!s)throw new Error('WebGL shader allocation failed.');
   gl.shaderSource(s,el(id).textContent);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
   gl.attachShader(program,s);
+  gl.deleteShader(s);
 }
 if(gl){
-try{
-shader(gl.VERTEX_SHADER,'vert');shader(gl.FRAGMENT_SHADER,'frag');
-gl.linkProgram(program);
-if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
-gl.useProgram(program);
-}catch(e){fail(e);throw e}
+  try{
+    program=gl.createProgram();
+    if(!program)throw new Error('WebGL program allocation failed.');
+    shader(gl.VERTEX_SHADER,'vert');shader(gl.FRAGMENT_SHADER,'frag');
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    ocean.addEventListener('webglcontextlost',e=>{e.preventDefault();stop()});
+    ocean.addEventListener('webglcontextrestored',()=>location.reload());
+  }catch(e){
+    if(!mac)throw e;
+    console.warn('Using Canvas rendering:',e.message);
+    gl=null;program=null;
+  }
 }
+if(!gl)ocean.hidden=true;
 const locations=new Map();
 const uniform=name=>{
   if(!locations.has(name))locations.set(name,gl?.getUniformLocation(program,name));
@@ -3131,13 +3142,13 @@ function texture(n,name,wrap){
 const grainBytes=noiseTile();
 let fishMesh;
 if(gl){
-texture(1,'grain',gl.REPEAT);
-gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grainBytes);
-texture(2,'tideMap',gl.CLAMP_TO_EDGE);
-gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,1,1,0,gl.RED,gl.FLOAT,null);
-texture(3,'gravel',gl.CLAMP_TO_EDGE);
-gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-texture(0,'field',gl.CLAMP_TO_EDGE);
+  texture(1,'grain',gl.REPEAT);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,grainBytes);
+  texture(2,'tideMap',gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,1,1,0,gl.RED,gl.FLOAT,null);
+  texture(3,'gravel',gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  texture(0,'field',gl.CLAMP_TO_EDGE);
 }
 function updateSurface(){
   const water=scene.water;
