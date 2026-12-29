@@ -98,6 +98,21 @@ test('dry sand and exposed rocks reject water impulses',()=>{
   assert.ok(water.height.every(Number.isFinite));
 });
 
+test('bounding the ripple simulation preserves the full-grid solution at every step',()=>{
+  const f=terrain(1200,[]);
+  const a=pool(1200,f,[]),b=pool(1200,f,[]);
+  for(let i=0;i<80;i++){
+    if(i===0||i===12||i===27){
+      const x=[250,300,1160][i===0?0:i===12?1:2];
+      assert.ok(a.tap(x,400)&&b.tap(x,400));
+    }
+    if(i===0)assert.ok(a.region.x1-a.region.x0<f.nx/2);
+    Object.assign(b.region,{x0:1,y0:1,x1:f.nx-2,y1:f.ny-2});
+    a.advance(1/60);b.advance(1/60);
+    assert.deepEqual(a.height,b.height);
+  }
+});
+
 test('a sailing route keeps the entire hull in water around a blocking island',()=>{
   const f=terrain(1720,[{x:715,y:374,w:268,h:223,pad:92}],true);
   const lane=channel(1720,f,[],62);
@@ -395,6 +410,21 @@ test('moving an icon shrinks the old ball, grows the next and displaces nearby s
   assert.ok(!scene.white.length&&bed.every(b=>b.x===b.ox&&b.y===b.oy));
 });
 
+test('adding a neighbouring icon grows the same white ball continuously',()=>{
+  play.select(8);
+  const a={x:850,y:458,w:71,h:82};
+  const s=play.ballPit(context,1500,[a],()=>({getContext:()=>context}),1);
+  const o=s.white[0],start=o.R;
+  s.rehome([a,{...a,x:930}]);
+  assert.equal(s.white.length,1);
+  for(let i=0;i<64;i++){
+    const radius=o.R;
+    s.advance(1/60);
+    assert.ok(o.R>=radius&&o.R-radius<2);
+  }
+  assert.ok(o.R>start&&o.R===o.dest&&o.px===o.X);
+});
+
 test('manual ink respects icons, fades, and cycles hues independently of the pens',()=>{
   play.select(7);
   const s=play.inkParade(context,1500,iconGroup);
@@ -436,6 +466,9 @@ test('actual painted radii stay separated through impacts, flight and successive
       if(i===74||i===79||i===84){anchor[0].x+=40;s.rehome(anchor)}
       if(i===90)s.rehome([{x:936,y:500,w:70,h:70},{x:782,y:520,w:72,h:144},{x:282,y:230,w:320,h:192}]);
       if(i===113)s.rehome(anchor);
+      if(i===139)s.rehome([{x:630,y:352,w:400,h:270}]);
+      if(i===160)s.rehome([{x:795,y:452,w:70,h:70},{x:955,y:452,w:70,h:70}]);
+      if(i===169)s.rehome(anchor);
       s.advance(i%13===1?.06:1/60);
       check(i);
     }

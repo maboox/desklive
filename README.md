@@ -37,7 +37,7 @@ Choose **Desk → Framed photo** to put a favorite picture beside your laptop. T
 
 | [![Ink Parade](docs/gallery/ink.jpg)](docs/gallery/ink.jpg) | [![Ball Pit](docs/gallery/balls.jpg)](docs/gallery/balls.jpg) |
 | --- | --- |
-| **Ink Parade**<br>Drag the mouse on empty paper to draw. Pick an ink color, switch on rainbow strokes or change the width. Click a nearby pen to make it nap. | **Ball Pit**<br>Click to toss a handful of balls into the air. Move a folder to watch its white ball shrink. Other balls slide aside to make room at the destination. |
+| **Ink Parade**<br>Drag the mouse on empty paper to draw. Pick an ink color, switch on rainbow strokes or change the width. Click a nearby pen to make it nap. | **Ball Pit**<br>Click to toss the balls. They bounce off each other and nudge the white balls under your icons. Move a folder to watch its white ball shrink. Other balls slide aside to make room at the destination. |
 | [![Lantern Run](docs/gallery/maze.jpg)](docs/gallery/maze.jpg) | [![Koi Garden](docs/gallery/pond.jpg)](docs/gallery/pond.jpg) |
 | **Lantern Run**<br>Guide a firefly through the maze with a click. Collect the pink crystals for a short shield that slows the sentinels. A new round starts after capture. | **Koi Garden**<br>Koi explore the stone banks on their own. Click the water to feed them among the veined lily pads. Choose how many fish and water lilies to include. |
 
@@ -83,7 +83,7 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 
 **Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.10 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.11 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 

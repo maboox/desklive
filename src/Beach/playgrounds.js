@@ -466,19 +466,35 @@ function ballPit(c,w,icons,canvas,scale){
   for(const b of balls){b.ox=b.x;b.oy=b.y;b.size=b.R}
   let fade=1;
   function rehome(anchors,snap=false){
-    const goals=islands(anchors),unclaimed=new Set(white);
-    for(const {x:X,y:Y,R} of goals){
-      let o=white.find(v=>unclaimed.has(v)&&Math.abs(v.X-X)<.01&&Math.abs(v.Y-Y)<.01);
+    const goals=islands(anchors),unclaimed=new Set(white),matched=new Map();
+    // Keep exact matches first. When a folder joins a neighbour or moves
+    // less than a diameter, roll the existing sphere into the new space.
+    // Two separate growth animations here would leave a hole, then pop.
+    for(const goal of goals){
+      const same=white.find(v=>unclaimed.has(v)&&Math.abs(v.X-goal.x)<.01&&Math.abs(v.Y-goal.y)<.01);
+      if(same){matched.set(goal,same);unclaimed.delete(same)}
+    }
+    for(const goal of goals){
+      const {x:X,y:Y,R}=goal;
+      let o=matched.get(goal);
+      if(!o){
+        let nearest=Infinity;
+        for(const v of unclaimed){
+          const d=Math.hypot(X-v.x,Y-v.y);
+          if(v.R>0&&d<R+v.R+gap&&d<nearest){o=v;nearest=d}
+        }
+      }
       if(!o){
         o={x:X,y:Y,X,Y,R:0,alpha:0,vx:0,vy:0,contacts:[]};
         white.push(o);
       }
-      o.dest=R;unclaimed.delete(o);
+      o.X=X;o.Y=Y;o.dest=R;unclaimed.delete(o);
     }
-    for(const o of unclaimed)o.dest=0;
+    for(const o of unclaimed){o.dest=0;o.X=o.x;o.Y=o.y}
     for(const o of white){
+      o.px=o.startX=o.x;o.py=o.startY=o.y;
       o.from=o.R;o.opacity=o.alpha;o.contacts=[];
-      const reach=Math.max(o.R,o.dest)+3.6*pitch;
+      const reach=Math.max(o.R,o.dest)+3.6*pitch+Math.hypot(o.x-o.X,o.y-o.Y);
       for(const b of balls)if((b.ox-o.X)**2+(b.oy-o.Y)**2<reach*reach)o.contacts.push(b);
     }
     const bed=balls.map(b=>({x:b.ox,y:b.oy,R:b.size}));
@@ -531,15 +547,25 @@ function ballPit(c,w,icons,canvas,scale){
         const o=white[j];
         if(fade===1&&!o.dest){white.splice(j,1);continue}
         o.R=o.from+(o.dest-o.from)*t;o.alpha=o.opacity+((o.dest?1:0)-o.opacity)*t;
-        o.vx+=((o.X-o.x)*68-o.vx*8.6)*step;o.vy+=((o.Y-o.y)*68-o.vy*8.6)*step;
+        if(o.px!==o.X||o.py!==o.Y){
+          const px=o.X+(o.startX-o.X)*(1-t),py=o.Y+(o.startY-o.Y)*(1-t);
+          o.x+=px-o.px;o.y+=py-o.py;o.px=px;o.py=py;
+        }
+        o.vx+=((o.px-o.x)*68-o.vx*8.6)*step;o.vy+=((o.py-o.y)*68-o.vy*8.6)*step;
         o.x+=o.vx*step;o.y+=o.vy*step;
-        const d=Math.hypot(o.x-o.X,o.y-o.Y);
-        if(d>7){o.x=o.X+(o.x-o.X)*7/d;o.y=o.Y+(o.y-o.Y)*7/d;o.vx*=.61;o.vy*=.61}
+        const d=Math.hypot(o.x-o.px,o.y-o.py);
+        if(d>7){o.x=o.px+(o.x-o.px)*7/d;o.y=o.py+(o.y-o.py)*7/d;o.vx*=.61;o.vy*=.61}
       }
-      // A short icon drag can put the new centre inside the retiring ball.
-      // Let the old one yield first, then admit the growing one in the gap.
-      if(fade<1)for(const o of white)if(o.dest)for(const q of white)if(!q.dest&&q.R)
-        o.R=Math.min(o.R,Math.max(0,Math.hypot(o.x-q.x,o.y-q.y)-q.R-gap));
+      // Repeated drags can interrupt a split or a merge. Reserve the older
+      // sphere's space until its neighbour can grow without crossing it.
+      if(fade<1)for(let i=1;i<white.length;i++)for(let j=0;j<i;j++){
+        const a=white[j],b=white[i];
+        if(!a.R||!b.R)continue;
+        const room=Math.hypot(a.x-b.x,a.y-b.y)-gap;
+        if(room>=a.R+b.R)continue;
+        if(a.from>=b.from)b.R=Math.max(0,room-a.R);
+        else a.R=Math.max(0,room-b.R);
+      }
       for(const b of balls){
         const nominal=b.from+(b.goal-b.from)*t;
         if(nominal<.2){b.R=0;b.x=b.X;b.y=b.Y;b.vx=b.vy=b.vz=b.z=0;continue}
@@ -550,9 +576,11 @@ function ballPit(c,w,icons,canvas,scale){
         b.vx+=((b.X-b.x)*19-drag*b.vx)*step;b.vy+=((b.Y-b.y)*19-drag*b.vy)*step;
         b.x+=b.vx*step;b.y+=b.vy*step-(b.z-lastZ)*.16;
         b.R=nominal*(1+.075*Math.min(1,b.z/210));
-        if(b.x< -pitch||b.x>w+pitch)b.vx*=-.58;
-        if(b.y< -pitch||b.y>1000+pitch)b.vy*=-.58;
-        b.x=clamp(b.x,-pitch,w+pitch);b.y=clamp(b.y,-pitch,1000+pitch);
+        const left=Math.min(-pitch,b.X),right=Math.max(w+pitch,b.X);
+        const top=Math.min(-pitch,b.Y),bottom=Math.max(1000+pitch,b.Y);
+        if(b.x<left||b.x>right)b.vx*=-.58;
+        if(b.y<top||b.y>bottom)b.vy*=-.58;
+        b.x=clamp(b.x,left,right);b.y=clamp(b.y,top,bottom);
         if(fade<1)for(const o of white){
           if(!o.R)continue;
           const dx=b.x-o.x,dy=b.y-o.y;

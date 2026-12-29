@@ -40,11 +40,28 @@ const assert = require('node:assert/strict');
       await page.keyboard.press(i<9?'Digit'+(i+1):i===9?'Digit0':'Minus');
       const ok=await page.evaluate(i=>{
         draw(0);
+        if([1,3].includes(i)&&terms){
+          const cached=terms;
+          const pixels=()=>{
+            const data=new Uint8Array(256*128*4);
+            gl.readPixels(0,0,256,128,gl.RGBA,gl.UNSIGNED_BYTE,data);
+            return data;
+          };
+          const baked=pixels();
+          gl.uniform1i(uniform('cachePass'),0);
+          draw(0);
+          const direct=pixels();
+          gl.uniform1i(uniform('cachePass'),1);
+          if(terms!==cached||direct.some((v,k)=>Math.abs(v-baked[k])>1))
+            throw new Error('Cached terrain differs from direct shading in scene '+i);
+        }
         const pixel=new Uint8Array(4);
         gl.readPixels(Math.round(gl.drawingBufferWidth*.71),Math.round(gl.drawingBufferHeight*.43),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
-        return theme===i && gl.getError()===gl.NO_ERROR && pixel[0]+pixel[1]+pixel[2]>10;
+        if(theme!==i||gl.getError()!==gl.NO_ERROR||pixel[0]+pixel[1]+pixel[2]<=10)return false;
+        return terms?'cached':'direct';
       },i);
       assert.ok(ok,'scene '+i+' failed to draw');
+      if(i===1||i===3)console.log('Scene',i,ok==='cached'?'verified cache against 32,768 direct shader pixels':'using direct rendering');
     }
     const pond=await page.evaluate(()=>{
       // Force one full school and verify the mesh actually changes the GPU
@@ -211,7 +228,9 @@ const assert = require('node:assert/strict');
         const before=scene;
         items[0].x+=72;layout(false);draw(.04);
         if(id===8){
-          if(before!==scene||scene.white.length!==2||!scene.active)return false;
+          if(before!==scene||scene.white.length!==1||!scene.active)return false;
+          const o=scene.white[0];
+          if(!(o.px>o.startX&&o.px<o.X&&o.R>0))return false;
         }else{
           if(!fadeFrame||blend===1)return false;
           if(id===10&&before.layer!==scene.layer)return false;
