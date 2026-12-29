@@ -27,11 +27,10 @@ function inkParade(c,w,icons){
   }
   // Stroke alphabets, sampled with a small drift instead of printing text.
   const letters={
-    h:'078307 03324146',e:'0644212030062746',l:'181310071827',o:'231304071837462422',
-    w:'03081734284753',i:'132807 1011',s:'4312052637371807',a:'441304071837434637',
-    m:'0308133328234358',u:'03071837433748',n:'03081333434648',d:'430507183743500837',
-    v:'032843',y:'0317384319260909',r:'0317133343',t:'20170343 23172838',b:'001807132343461717',
-    g:'43130407183743193809',f:'4010101819 0323',p:'03191333454717',k:'1018 431547',x:'0348 4308'
+    h:'100807 0614334448',e:'0525443323130407183847',l:'201104071827',
+    o:'23130407183847443323',w:'03081824284753',i:'13171828 1011',
+    s:'431304152636271808',m:'03080513242825335458',u:'0307183744434847',
+    n:'03080513334448',v:'03182843'
   };
   function handwriting(word){
     let x=0,all=[];
@@ -63,8 +62,10 @@ function inkParade(c,w,icons){
     if(i<11)return handwriting(['love','wow','sun','smile'][i-6]||'hello');
     return [Array.from({length:112},(_,j)=>[j*1.52,36+Math.sin(j*.19)*14+Math.cos(j*.17)*12+9*Math.sin(j*.05)])];
   }
+  // Reserve the space swept by the raised barrel as well as the pen tip.
+  const safe=(x,y)=>fields.every(o=>x<o.x-90||x>o.x+o.w+29||y<o.y-27||y>o.y+o.h+109);
   function next(p,first){
-    const kind=(p.id+5*p.round++)%15,art=sketch(kind);
+    const kind=(p.id+7*p.round++)%15,art=sketch(kind);
     const a=(r()-.5)*.81,k=.79+.63*r(),U=Math.cos(a)*k,V=Math.sin(a)*k,points=[];
     for(const line of art)for(let j=0;j<line.length;j++){
       const [x,y]=line[j], [x0,y0]=line[j-1]||line[j];
@@ -77,30 +78,33 @@ function inkParade(c,w,icons){
     let choice=null,cost=Infinity;
     for(let i=0;i<75;i++){
       const x=15+r()*(w-30),y=85+r()*890;
-      if(points.some(v=>v.x+x<6||v.x+x>w-8||v.y+y<45||v.y+y>990||fields.some(o=>blocksPoint(o,v.x+x,v.y+y,30))))continue;
+      if(points.some(v=>v.x+x<6||v.x+x>w-8||v.y+y<45||v.y+y>990||!safe(v.x+x,v.y+y)))continue;
       let d=first?0:Math.hypot(x-p.x,y-p.y);
       if(!first&&d>0){
-        for(let j=0;j<=d+9;j+=9)if(fields.some(o=>blocksPoint(o,p.x+(x-p.x)*j/d,p.y+(y-p.y)*j/d,26))){d+=2500;break}
+        let blocked=false;
+        for(let j=0;j<d;j+=7)if(!safe(p.x+(x-p.x)*j/d,p.y+(y-p.y)*j/d)){blocked=true;break}
+        if(blocked)continue;
       }
       for(const q of pens)if(p!==q&&Math.hypot(x-q.x,y-q.y)<184)d+=680;
       if(d<cost){choice={x,y};cost=d}
       if(d<175)break;
     }
-    if(!choice){p.wait=.6;p.route=null;return}
+    if(!choice){p.wait=.6;p.route=null;if(first)p.hide=true;return}
     const {x,y}=choice;
     if(first){p.x=x;p.y=y}
     p.route=points.map((q,i)=>({...q,x:q.x+x+Math.sin(i*.22)*.95+r()*.63,y:q.y+y+Math.cos(i*.13)*1.12+r()*.68}));
-    p.hide=cost>=2500;p.index=0;p.line=null;
+    p.hide=false;p.index=0;p.line=null;
   }
   function advance(dt){
     for(let i=paths.length-1;i>=0;i--)if((paths[i].age+=dt)>life+2)paths.splice(i,1);
     for(const p of pens){
       if(p.sleep>0){p.sleep=Math.max(0,p.sleep-dt);continue}
       if(p.wait>0){p.wait-=dt;continue}
-      if(!p.route){next(p,false);continue}
+      if(!p.route){next(p,!!p.hide);continue}
       const q=p.route[p.index],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),k=d?Math.min(1,dt*(q.down?p.speed:388)/d):1;
       p.x+=dx*k;p.y+=dy*k;p.t+=dt;
       if(q.down){
+        if(p.line&&p.line.age>life+2)p.line=null;
         if(!p.line){
           const from=p.route[p.index-1];
           p.line={age:0,color:p.color,weight:p.weight,pts:[[from.x,from.y]]};paths.push(p.line);
@@ -115,7 +119,10 @@ function inkParade(c,w,icons){
     }
   }
   function tap(x,y){
-    for(const p of pens)if(!p.hide&&Math.hypot(x-p.x,y-p.y)<242){p.sleep=p.total=3.1+r()*1.15}
+    for(const p of pens)if(!p.hide&&Math.hypot(x-p.x,y-p.y)<242){
+      p.turn=fields.some(o=>blocksPoint(o,p.x+82,p.y,66))?-1.48:1.55;
+      p.sleep=p.total=3.1+r()*1.15;
+    }
     return true;
   }
   function show(c,t){
@@ -127,7 +134,7 @@ function inkParade(c,w,icons){
     for(const p of pens){
       if(p.hide)continue;
       const falling=p.sleep>0?Math.min(1,(p.total-p.sleep)*3,p.sleep*2.7):0;
-      const f=falling*falling*(3-2*falling),a=p.angle+f*1.15+.065*Math.sin(p.t*6),len=(78+34*f)*p.scale;
+      const f=falling*falling*(3-2*falling),a=p.angle+f*(p.turn-p.angle)+.065*Math.sin(p.t*6),len=(78+34*f)*p.scale;
       c.save();c.translate(p.x,p.y);
       stroke(c,'#372b2540',p.weight*2.7,1,1,Math.sin(a)*len+22*(1-f),-Math.cos(a)*len*(.25+.75*f)+6);
       c.rotate(a);
@@ -150,7 +157,7 @@ function inkParade(c,w,icons){
     }
   }
   for(let id=0;id<amount('pens');id++){
-    const p={id,x:0,y:0,t:0,round:0,wait:0,sleep:0,weight:id%3?2.36:4.7,color:palette[id%8],scale:.91+r()*.24,angle:.28+r()*.48,speed:122+r()*108};
+    const p={id,x:0,y:0,t:0,round:0,wait:0,sleep:0,weight:id%3?2.36:4.7,color:palette[id%8],turn:1.55,scale:.91+r()*.24,angle:.28+r()*.48,speed:122+r()*108};
     next(p,true);pens.push(p);
   }
   for(let i=0;i<95;i++)advance(1/48);

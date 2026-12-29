@@ -272,6 +272,9 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <h2 class="rule">Windows</h2>
 <label>Launch at sign-in<input id="startup" type="checkbox"></label>
 <p id="startupHint">Uses this copy of Desklive for your Windows account. Turn it off before moving the folder.</p>
+<h2 class="rule">Desklive 0.8.0</h2>
+<button id="checkUpdate" disabled>Check for updates…</button>
+<p id="updateHint">Available in the Windows app.</p>
 <h2 class="rule">Shortcuts</h2>
 <p>1–9, 0, − &nbsp; Switch scenes in the demo<br>H &nbsp; Hide demo controls<br>Space &nbsp; Pause motion<br>Double-click a note in the editor to write</p>
 <p>The editor shows generic markers for icons. Applying a layout never moves your files.</p>
@@ -3154,6 +3157,11 @@ function installStudio(){
   for(const n of document.querySelectorAll('[data-tab]'))n.onclick=()=>setTab(n.dataset.tab);
   setTab('scenes');
   if(!native){el('startup').disabled=true;el('startupHint').textContent='Available in the Windows app.'}
+  if(editor){
+    el('checkUpdate').disabled=false;
+    el('checkUpdate').onclick=()=>native.postMessage({type:'update'});
+    el('updateHint').textContent='Checks GitHub for a stable release. You choose whether to download and install it. Apply your edits first.';
+  }
   for(const [key,[title]] of Object.entries(skins))el('skin').add(new Option(title,key));
   for(const [city,[fa]] of Object.entries(cities))el('city').add(new Option(city+' · '+fa,city));
   el('eventDate').value=new Date(dayStamp()*86400000).toISOString().slice(0,10);
@@ -4014,6 +4022,9 @@ for(const key of fields){
 if(native){
   native.addEventListener('message',e=>{
     const v=e.data;
+    if(editor&&v.type==='updateStatus'){
+      el('checkUpdate').disabled=!v.done;el('checkUpdate').textContent=v.label;
+    }
     if(v.type==='fonts')installFonts(v.names);
     if(v.type==='headlines')acceptFeed(v.url,v.items,v.source,v.error);
     if(v.type==='tap'&&!editor)desktopTap(v);

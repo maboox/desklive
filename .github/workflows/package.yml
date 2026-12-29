@@ -36,6 +36,14 @@ jobs:
           $check = Start-Process ./portable/Desklive.exe -ArgumentList '--check' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw "Package check failed" }
           foreach ($item in @("README.md","README.fa.md","SECURITY.md","docs")) { Copy-Item $item portable/ -Recurse }
+      - name: Verify the previous public installer using the in-app updater without launching it
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $result = Start-Process ./portable/Desklive.exe -ArgumentList '--verify-latest' -Wait -PassThru
+          if ($result.ExitCode -eq 6) { Write-Warning 'Public API rate limit. Skipped live check.' }
+          elseif ($result.ExitCode -ne 0) { throw "Live update check failed ($($result.ExitCode))" }
+          else { Write-Output 'Previous public download verified against release metadata.' }
       - name: Create and exercise the per-user upgrade installer
         shell: pwsh
         run: |

@@ -225,3 +225,68 @@ test('road corridors exclude icon rectangles and moving cars queue behind a tap'
   const v=streets.atlas(1780);
   assert.deepEqual(v.inverse(890,500),[v.L/2,v.L/2]);
 });
+
+const play=new Function(terrainScript+objects+fs.readFileSync('src/Beach/playgrounds.js','utf8')+
+  ';return {inkParade,ballPit,lanternRun,koiGarden,groupsOf,blocksPoint,select:i=>theme=i}')();
+const context=new Proxy({}, {get:(target,key)=>target[key]??(()=>({addColorStop(){}}))});
+const iconGroup=[{x:302,y:430,w:66,h:72},{x:387,y:430,w:66,h:72}];
+test('a long group makes one sticky and a city clearing without internal roads',()=>{
+  const icons=Array.from({length:8},(_,i)=>({...iconGroup[0],x:128+87*i}));
+  const merged=play.groupsOf(icons);
+  assert.deepEqual(merged,[{x:128,y:430,w:675,h:72}]);
+  assert.equal(streets.streetPlan(1780,[]).lots.filter(l=>l.park).length,0);
+  const city=streets.streetPlan(1780,icons);
+  const parks=city.lots.filter(l=>l.park);
+  assert.ok(parks.length>=3);
+  const lawn=(x,y)=>parks.some(o=>play.blocksPoint(o,x,y));
+  for(const {a,b,dx,dy} of city.roads){
+    const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+    assert.ok(!(lawn(x-dy,y+dx)&&lawn(x+dy,y-dx)));
+  }
+});
+test('pens fall, pause, wake up and leave fading lines outside the handwritten border',()=>{
+  play.select(7);
+  const s=play.inkParade(context,1600,iconGroup),p=s.pens[0];
+  const initial=s.paths.slice(),{x,y}=p;
+  assert.ok(initial.length&&s.pens.length>1);
+  s.tap(x,y);
+  s.advance(.1);assert.ok(p.sleep>2);assert.equal(p.x,x);assert.equal(p.y,y);
+  for(let i=0;i<600;i++)s.advance(1/40);
+  assert.equal(p.sleep,0);assert.notEqual(p.x,x);
+  assert.ok(s.paths.length&&initial.every(q=>!s.paths.includes(q)));
+  for(const line of s.paths)for(const point of line.pts)assert.ok(!play.blocksPoint(s.fields[0],...point,15));
+});
+test('one enlarged white sphere covers the group and airborne balls refill the pit',()=>{
+  play.select(8);
+  const s=play.ballPit(context,1200,iconGroup,()=>({getContext:()=>context}),.8);
+  assert.equal(s.white.length,1);assert.ok(s.white[0].R>83);
+  s.tap(778,412);s.advance(.05);
+  assert.ok(s.balls.some(b=>b.z>20));
+  for(let i=0;i<150;i++)s.advance(1/30);
+  assert.ok(s.balls.every(b=>b.x===b.X&&b.y===b.Y&&b.z===0));
+});
+test('lantern navigation excludes icon homes, steers on tap and restarts after capture',()=>{
+  play.select(9);
+  const s=play.lanternRun(context,1400,iconGroup);
+  assert.ok(s.agents.length>1);
+  for(const n of s.area)assert.ok(!play.blocksPoint(s.homes[0],n.x,n.y,42));
+  s.tap(325,445);
+  assert.ok(s.area.includes(s.go.node));
+  const [runner,hunter]=s.agents;
+  Object.assign(hunter,{x:runner.x,y:runner.y});
+  s.advance(.01);assert.ok(s.delay>0);
+  for(let i=0;i<47;i++)s.advance(1/30);
+  assert.equal(s.round,2);assert.ok(!s.go);
+});
+test('koi converge on falling food while keeping clear of the icon bowls',()=>{
+  play.select(10);
+  const pond=play.koiGarden(context,1600,iconGroup);
+  assert.equal(pond.pads.length,1);assert.ok(!pond.tap(320,480));
+  assert.ok(pond.tap(934,537));assert.ok(pond.food.length>0);
+  const pad=pond.pads[0];
+  for(let i=0;i<375;i++){
+    pond.advance(1/30,i/30);
+    for(const b of pond.koi)assert.ok(Math.hypot((b.x-pad.x)/pad.A,(b.y-pad.y)/pad.B)>1);
+  }
+  assert.ok(pond.eaten>=7,'only ate '+pond.eaten);
+});

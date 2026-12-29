@@ -19,11 +19,33 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (!File.Exists(Page)) return 2;
-        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() ? 0 : 3;
+        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() ? 0 : 3;
+        if (Array.Exists(args, x => x == "--verify-latest")) return Updates.VerifyLatest().GetAwaiter().GetResult();
         ApplicationConfiguration.Initialize();
-        using var mutex = new Mutex(true, @"Local\Desklive.Cayo", out bool first);
-        if (!first) return 0;
-        Application.Run(new Wallpaper(Array.Exists(args, x => x == "--preview")));
+        string? installer;
+        using (var mutex = new Mutex(true, @"Local\Desklive.Cayo", out bool first))
+        {
+            if (!first) return 0;
+            using var wall = new Wallpaper(Array.Exists(args, x => x == "--preview"));
+            Application.Run(wall);
+            installer=wall.PendingUpdate;
+            mutex.ReleaseMutex();
+        }
+        // Inno Setup checks the app mutex. Start it only after the wallpaper has shut down.
+        if (installer!=null)
+        {
+            try
+            {
+                var info=new ProcessStartInfo(installer) { UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(installer)! };
+                info.ArgumentList.Add("/DIR="+Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+                Process.Start(info);
+            }
+            catch(Exception)
+            {
+                MessageBox.Show("Setup could not start. Reopen Desklive and try the update again.","Desklive");
+                return 4;
+            }
+        }
         return 0;
     }
 }
@@ -51,6 +73,9 @@ internal sealed class Wallpaper : Form
     private readonly ToolStripMenuItem viewMenu = new("Beach view");
     private readonly ToolStripMenuItem styleMenu = new("Beach water");
     private readonly ToolStripMenuItem coastMenu = new("Beach layout");
+    internal string? PendingUpdate { get; private set; }
+    private readonly ToolStripMenuItem updateMenu = new("Check for updates…");
+    private readonly CancellationTokenSource lifetime = new();
     private Form? editor;
     private CoreWebView2? editorCore;
     private bool preview, ready, blocked, scanning, pressed, stopping;
@@ -103,6 +128,8 @@ internal sealed class Wallpaper : Form
         menu.Items.Add("Open interactive preview", null, (_,_) =>
             Process.Start(new ProcessStartInfo(Program.Page) { UseShellExecute = true }));
         menu.Items.Add("Refresh icon positions", null, (_,_) => { lastLayout = null; nextScan = 0; });
+        updateMenu.Click+=(_,_)=>_=CheckForUpdates();
+        menu.Items.Add(updateMenu);
         menu.Items.Add("Exit Desklive", null, (_,_) => Close());
         tray.ContextMenuStrip = menu;
         pause.CheckedChanged += (_,_) => State();
@@ -111,6 +138,7 @@ internal sealed class Wallpaper : Form
         FormClosed += (_,_) =>
         {
             stopping = true;
+            lifetime.Cancel();
             editor?.Close();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
         };
     }
@@ -358,6 +386,8 @@ internal sealed class Wallpaper : Form
                         break;
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
+                    case "update":
+                        _=CheckForUpdates();break;
                     case "settings":
                         if (root.Deserialize<Settings>() is { } changes && Save(changes)) dialog.Close();
                         break;
@@ -376,6 +406,51 @@ internal sealed class Wallpaper : Form
                 MessageBox.Show(dialog,ex.Message,"Desklive");dialog.Close();
             }
         }
+    }
+
+    private async Task CheckForUpdates()
+    {
+        if(stopping || !updateMenu.Enabled)return;
+        void Status(string label,bool done=false)
+        {
+            if(stopping)return;
+            updateMenu.Enabled=done;
+            updateMenu.Text=label;
+            try { editorCore?.PostWebMessageAsJson(JsonSerializer.Serialize(new{type="updateStatus",label,done})); }
+            catch(InvalidOperationException) { }
+        }
+        try
+        {
+            Status("Checking GitHub…");
+            var release=await Updates.Latest(lifetime.Token);
+            if(stopping)return;
+            if(release==null)
+            {
+                MessageBox.Show(editor,"You have the latest stable version.","Desklive updates");
+                return;
+            }
+            var choice=MessageBox.Show(editor,
+                $"Download and install Desklive {release.Version} ({release.Size/1048576d:F1} MiB)?\n\n"+
+                "Desklive will check the GitHub SHA-256 digest and close before opening the unsigned Windows installer. "+
+                "Only applied settings will be kept. Choose No to return and save changes first.",
+                "Desklive updates",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+            if(choice!=DialogResult.Yes || stopping)return;
+            Status("Downloading…");
+            var progress=new Progress<int>(p=>{
+                if(!stopping && !updateMenu.Enabled)Status(p<100?$"Downloading {p}%":"Verifying installer…");
+            });
+            var installer=await Updates.Download(release,progress,lifetime.Token);
+            if(stopping)return;
+            PendingUpdate=installer;
+            Close();
+        }
+        catch(Exception)
+        {
+            if(!stopping)MessageBox.Show(editor,
+                "Could not retrieve or verify the update. No installer was started. Check your connection and try again later.",
+                "Desklive updates",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        finally { Status("Check for updates…",true); }
     }
 
     private void State() => Send(JsonSerializer.Serialize(new { type="state", paused=pause.Checked||blocked, fps=eco.Checked?30:60 }));

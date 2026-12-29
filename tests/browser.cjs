@@ -36,8 +36,8 @@ const assert = require('node:assert/strict');
     assert.equal(await folders.count(),9);
     await page.keyboard.press('h');
     await page.waitForFunction(()=>blend===1);
-    for (let i=1;i<=6;i++){
-      await page.keyboard.press('Digit'+(i+1));
+    for (let i=1;i<=10;i++){
+      await page.keyboard.press(i<9?'Digit'+(i+1):i===9?'Digit0':'Minus');
       const ok=await page.evaluate(i=>{
         draw(0);
         const pixel=new Uint8Array(4);
@@ -133,6 +133,8 @@ const assert = require('node:assert/strict');
       for(const i of [0,20,4,21])click('move-'+i);
       checks.push(dotState(playState.get(boxes).moves).score.B===1);
       const chess=test({kind:'chess'});
+      checks.push(document.querySelectorAll('.chess button.white svg').length===16);
+      checks.push(document.querySelectorAll('.chess button:not(.white) svg').length===16);
       click('move-e2');click('move-e5');checks.push(playState.get(chess).board.turn()==='w');
       click('move-e2');click('move-e4');checks.push(playState.get(chess).board.turn()==='b');
       click('undo');checks.push(playState.get(chess).board.turn()==='w');
@@ -224,6 +226,10 @@ const assert = require('node:assert/strict');
     await page.click('[data-kind=date]');
     await page.selectOption('#persian',{index:1});
     await page.click('[data-tab=prefs]');await page.check('#daily');await page.check('#startup');
+    await page.click('#checkUpdate');
+    assert.ok(await page.evaluate(()=>notice.type==='update'&&Object.keys(notice).length===1));
+    await page.evaluate(()=>chrome.webview.dispatchEvent(new MessageEvent('message',{data:{type:'updateStatus',label:'Checking',done:false}})));
+    assert.ok(await page.isDisabled('#checkUpdate'));
     await page.click('#save');
     assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.season==="sakura" && notice.drift==="maple" && notice.widgets[0].persian && notice.daily && notice.startup));
     assert.deepEqual(errors,[]);
