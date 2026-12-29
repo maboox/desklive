@@ -35,7 +35,7 @@ const fs=require('node:fs');
           for(let i=0;i<80;i++)tick(scene,1/30,elapsed+i/30);
           elapsed+=80/30;
           if(index===10){
-            disturb(scene,W*.54,H*.55,elapsed);
+            disturb(scene,W*.54,550,elapsed);
             for(let i=0;i<40;i++)tick(scene,1/30,elapsed+i/30);
             elapsed+=40/30;
           }
