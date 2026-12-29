@@ -1,7 +1,7 @@
 [Setup]
 AppId=Desklive.Maboox.Desktop
 AppName=Desklive
-AppVersion=0.9.0
+AppVersion=0.10.0
 DefaultDirName={code:ChooseFolder}
 UsePreviousAppDir=yes
 DisableDirPage=no
@@ -75,15 +75,15 @@ begin
       Result := 'Choose an empty folder or the folder containing the existing Desklive application.';
       exit;
     end;
-    if GetPackedVersion(Dir+'Desklive.exe',Ver) and (ComparePackedVersion(Ver,PackVersionComponents(0,9,0,0))>0) then
+    if GetPackedVersion(Dir+'Desklive.exe',Ver) and (ComparePackedVersion(Ver,PackVersionComponents(0,10,0,0))>0) then
     begin
       Result := 'A newer Desklive is already installed here.';
       exit;
     end;
   end;
   Scene := ExpandConstant('{localappdata}\Desklive\scene-v3.json');
-  if FileExists(Scene) and not FileExists(Scene+'.pre-0.9.bak') then
-    if not FileCopy(Scene,Scene+'.pre-0.9.bak',True) then
+  if FileExists(Scene) and not FileExists(Scene+'.pre-0.10.bak') then
+    if not FileCopy(Scene,Scene+'.pre-0.10.bak',True) then
       Result := 'Could not back up your saved layout. Close Desklive and retry.';
 end;
 

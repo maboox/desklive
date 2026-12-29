@@ -189,7 +189,7 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <path d="M20 71 C45 82 56 68 76 62 Q95 56 108 68 V86 C84 68 57 112 20 85Z" fill="url(#aqua)"/>
 <path d="M24 96 Q46 107 71 94 T102 92 Q99 108 78 109 H48 Q29 109 24 96Z" fill="#1493ab"/>
 <path d="M27 27 Q34 24 41 31 Q47 23 55 25 Q47 29 41 39 Q35 31 27 27Z" fill="#f3fffb"/>
-</svg>Desklive<small>Studio &nbsp; 0.9</small></h1></header>
+</svg>Desklive<small>Studio &nbsp; 0.10</small></h1></header>
 <nav><button data-tab="scenes">Scenes</button><button data-tab="tools">Widgets</button><button data-tab="prefs">Settings</button></nav>
 <div id="scroll">
 <section id="scenes">
@@ -275,7 +275,7 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <h2>Wallpaper schedule</h2>
 <label>Change scene daily<input id="daily" type="checkbox"></label>
 <p>Advance through all eleven scenes at local midnight or on the next launch. Keeps your widget positions.</p>
-<h2 class="rule">Windows</h2>
+<h2 id="platform" class="rule">Windows</h2>
 <label>Launch at sign-in<input id="startup" type="checkbox"></label>
 <p id="startupHint">Uses this copy of Desklive for your Windows account. Turn it off before moving the folder.</p>
 <h2 class="rule">Desklive 0.9.0</h2>
@@ -3028,8 +3028,13 @@ function paint(c,scene,width,f,t,base=true,k=1,old=null){
 <script src="playgrounds.js"></script>
 <script id="player">
 const el=id=>document.getElementById(id);
-const params=new URLSearchParams(location.search);
-const native=(params.has('desktop')||params.has('editor')) && window.chrome?.webview;
+const mac=!!(window.deskliveOptions&&window.webkit?.messageHandlers?.desklive);
+const params=new URLSearchParams(mac?window.deskliveOptions:location.search);
+const bridge=mac?{
+  postMessage:value=>window.webkit.messageHandlers.desklive.postMessage(value),
+  addEventListener:(_,handler)=>{window.deskliveReceive=data=>handler({data})}
+}:window.chrome?.webview;
+const native=(params.has('desktop')||params.has('editor')) && bridge;
 const editor=native&&params.has('editor');
 let islands=!!native;
 const preset=el('layoutMode');
@@ -3303,6 +3308,12 @@ function installStudio(){
     el('checkUpdate').disabled=false;
     el('checkUpdate').onclick=()=>native.postMessage({type:'update'});
     el('updateHint').textContent='Checks GitHub for a stable release. You choose whether to download and install it. Apply your edits first.';
+  }
+  if(mac){
+    el('platform').textContent='macOS';
+    el('startupHint').textContent='Use the copy in Applications. Check Login Items in System Settings if approval is needed.';
+    el('checkUpdate').textContent='Open GitHub releases';
+    el('updateHint').textContent='Mac preview · download the new application from Releases. RSS is currently available on Windows.';
   }
   for(const [key,[title]] of Object.entries(skins))el('skin').add(new Option(title,key));
   for(const [city,[fa]] of Object.entries(cities))el('city').add(new Option(city+' · '+fa,city));
