@@ -295,6 +295,22 @@ const assert = require('node:assert/strict');
       deskliveReceive({type:'ink',begin:true,sx:.32,sy:.2,x:.4,y:.32});
       return mac&&scene.paths.some(q=>q.manual&&q.weight===6&&q.color==='#087e59');
     }));
+    await page.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        return type==='webgl2'?null:get.call(this,type,...args);
+      };
+    });
+    await page.reload();
+    await page.waitForFunction(()=>window.macNotice?.type==='ready');
+    assert.ok(await page.evaluate(()=>{
+      if(!mac||gl)return false;
+      for(let index=0;index<=10;index++){
+        choose(index);draw(.03);
+        if(!underlay&&!ctx.getImageData(art.width>>1,art.height>>1,1,1).data[3])return false;
+      }
+      return scene.koi.length>0;
+    }),'Mac fallback failed');
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

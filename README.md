@@ -70,7 +70,7 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 
 ## Mac preview
 
-1. Download the [universal Mac ZIP](https://github.com/maboox/desklive/releases/latest/download/Desklive-macOS-universal.zip), unzip it and move **Desklive.app** to Applications. Use macOS 13 or later with WebGL 2 on your primary display. The app has an ad hoc signature and lacks Apple notarization. macOS may block it.
+1. Download the [universal Mac ZIP](https://github.com/maboox/desklive/releases/latest/download/Desklive-macOS-universal.zip), unzip it and move **Desklive.app** to Applications. Use macOS 13 or later on your primary display. WebGL 2 enables full water and lighting effects. If WebKit has no WebGL 2, the app uses Canvas with simplified backgrounds. The app has an ad hoc signature and lacks Apple notarization. macOS may block it.
 2. Open Studio from the wave icon in the menu bar. Choose a scene and apply it. Use **Follow Finder icons** if you want the wallpaper to adapt to files. This is optional and asks for Automation access to Finder. The app uses positions and estimates the space each icon needs.
 3. This preview uses manual updates through **Releases**. RSS is currently unavailable. Desktop clicks and drawing are handled when Finder is active. Login items may require approval in System Settings.
 

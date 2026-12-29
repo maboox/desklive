@@ -24,12 +24,5 @@ lipo -info "$bin"
 codesign --force --sign - Desklive.app
 codesign --verify --strict --verbose Desklive.app
 "$bin" --check
-"$bin" --test-wallpaper || {
-  result=$?
-  if [ "$result" = 77 ]; then
-    echo "::warning::This Mac runner has no WebGL 2 renderer. WebKit loaded, but GPU checks are limited to Chromium."
-  else
-    exit "$result"
-  fi
-}
+"$bin" --test-wallpaper
 ditto -c -k --sequesterRsrc --keepParent Desklive.app Desklive-macOS-universal.zip

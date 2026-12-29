@@ -147,13 +147,16 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 window.deskliveReceive({type:'settings',index:10,layout:1,widgets:[]});
                 window.deskliveReceive({type:'layout',icons:[[.21,.13,.06,.08]]});
                 draw(.05);
-                return scene.koi.length > 0 && scene.pads.length === 1 && gl.getError() === 0;
+                const rendered = gl ? gl.getError() === 0 && !!scene.mesh :
+                    ctx.getImageData(art.width>>1,art.height>>1,1,1).data[3] === 255;
+                if(!rendered || scene.koi.length===0 || scene.pads.length!==1) return "failed";
+                return gl ? "WebGL 2" : "Canvas 2D";
                 """
                 web.callAsyncJavaScript(script,arguments:[:],in:nil,in:.page){ result in
                     switch result {
                     case .success(let value):
-                        guard (value as? Bool)==true else {print("Mac scene failed");exit(4)}
-                        print("Verified WKWebView desktop, koi mesh, and synthetic icon layout")
+                        guard let mode=value as? String,["WebGL 2","Canvas 2D"].contains(mode) else {print("Mac scene failed");exit(4)}
+                        print("Verified WKWebView desktop, koi, and synthetic icon layout via "+mode)
                         exit(0)
                     case .failure(let err):print(err.localizedDescription);exit(5)
                     }
@@ -184,7 +187,6 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             let reason=data["message"] as? String ?? "Could not render the scene."
             if testing {
                 print("Mac rendering check: "+reason)
-                if reason.hasPrefix("Desklive needs WebGL 2.") {exit(77)}
                 exit(6)
             }
             notice(reason)
