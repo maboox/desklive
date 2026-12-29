@@ -290,3 +290,66 @@ test('koi converge on falling food while keeping clear of the icon bowls',()=>{
   }
   assert.ok(pond.eaten>=7,'only ate '+pond.eaten);
 });
+
+test('ink trajectories are frame-rate independent, turn continuously and include duets',()=>{
+  play.select(7);
+  const a=play.inkParade(context,1600,iconGroup),b=play.inkParade(context,1600,iconGroup);
+  assert.ok(a.pens.some(p=>p.brush));
+  assert.ok(new Set(a.pens.map(p=>p.weight)).size>=4);
+  const start=a.pens.map(p=>p.angle);
+  for(let i=0;i<240;i++){
+    const before=a.pens.map(p=>[p.x,p.y,p.angle]);
+    a.advance(1/30);
+    b.advance(1/60);b.advance(1/60);
+    a.pens.forEach((p,k)=>{
+      const [x,y,angle]=before[k],q=b.pens[k];
+      assert.ok(Math.hypot(p.x-x,p.y-y)<13);
+      assert.ok(Math.abs(p.angle-angle)<.168);
+      assert.deepEqual([p.x,p.y,p.angle],[q.x,q.y,q.angle]);
+    });
+  }
+  assert.ok(a.pens.some((p,i)=>Math.abs(p.angle-start[i])>1.3));
+  assert.ok(a.pens[0].pairs>=2&&a.pens[0].pairs===a.pens[1].pairs);
+});
+test('a remote collision transfers momentum to the white ball without moving any icons',()=>{
+  play.select(8);
+  const s=play.ballPit(context,1200,iconGroup,()=>({getContext:()=>context}),1);
+  const o=s.white[0];
+  s.tap(o.x+o.R+125,o.y);
+  assert.equal(o.vx,0);
+  let peak=0;
+  for(let i=0;i<320;i++){
+    s.advance(1/60);peak=Math.max(peak,Math.hypot(o.x-o.X,o.y-o.Y));
+    for(const a of iconGroup)for(const x of [a.x,a.x+a.w])for(const y of [a.y,a.y+a.h]){
+      assert.ok(Math.hypot(x-o.x,y-o.y)<=o.R-7);
+    }
+  }
+  assert.ok(peak>.5&&peak<=7.001);
+  assert.equal(o.x,o.X);assert.equal(o.y,o.Y);
+});
+test('roofs and projected foundations stay off streets, even on narrow blocks',()=>{
+  const {cityBuilding,seed}=new Function(terrainScript+objects+';return {cityBuilding,seed}')();
+  const random=seed(92);
+  for(const w of [1200,1700,3300]){
+    const {lots}=streets.streetPlan(w,iconGroup);
+    for(const l of lots){
+      const o=cityBuilding(l,l.x+49,l.y+49,l.w-98,l.h-98,random);
+      if(!o)continue;
+      assert.ok(o.x-o.wall>=l.x+26&&o.y-o.wall>=l.y+26);
+      assert.ok(o.x+o.w<=l.x+l.w-38&&o.y+o.h<=l.y+l.h-38);
+    }
+  }
+});
+test('collecting a crystal grants a short shield that expires',()=>{
+  play.select(9);
+  const s=play.lanternRun(context,1400,iconGroup);
+  const [runner,hunter]=s.agents;
+  const n=s.area.find(n=>n.crystal&&n.links.length);
+  s.left--;Object.assign(runner,{x:n.x,y:n.y,at:n,to:n});
+  Object.assign(hunter,{x:n.x,y:n.y});
+  s.advance(.01);assert.ok(s.charge>2);assert.equal(s.delay,0);
+  s.agents.splice(1);
+  for(const q of s.area)q.crystal=false;
+  for(let i=0;i<180;i++)s.advance(1/60);
+  assert.equal(s.charge,0);
+});

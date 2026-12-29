@@ -46,6 +46,30 @@ const assert = require('node:assert/strict');
       },i);
       assert.ok(ok,'scene '+i+' failed to draw');
     }
+    const pond=await page.evaluate(()=>{
+      // Force one full school and verify the mesh actually changes the GPU
+      // image. Reading once per pass also catches incomplete texture bindings.
+      counts[11].koi=26;layout(true);
+      const original=gl.drawArraysInstanced,instances=[];
+      gl.drawArraysInstanced=function(...args){
+        instances.push(args[3]);return original.apply(this,args);
+      };
+      try{draw(0)}finally{delete gl.drawArraysInstanced}
+      const n=scene.koi.length,fish=scene.koi[0];
+      const pixel=new Uint8Array(4),sample=()=>{
+        gl.readPixels(Math.floor(fish.x/W*gl.drawingBufferWidth),Math.floor((1-fish.y/1000)*gl.drawingBufferHeight),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        return [...pixel];
+      };
+      const a=sample();
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      const bed=sample();
+      disturb(scene,fish.x,fish.y,elapsed);draw(.04);
+      return {n,a,bed,instances,water:scene.water.life>6,ok:gl.getError()===gl.NO_ERROR};
+    });
+    assert.ok(pond.n>18&&pond.water&&pond.ok,JSON.stringify(pond));
+    assert.notDeepEqual(pond.a,pond.bed);
+    assert.deepEqual(pond.instances,[pond.n*2]);
+    console.log('Koi Garden:',pond.n,'fish and shadows in one WebGL draw, water responds to feeding');
     await page.keyboard.press('h');
     await page.keyboard.press('Digit1');
     await page.selectOption('#layoutMode',{index:1});
@@ -54,6 +78,12 @@ const assert = require('node:assert/strict');
     assert.equal(await page.evaluate(()=>raf),0);
     await page.click('#openPanel');
     assert.equal(await page.locator('#panel').isVisible(),true);
+    assert.ok(await page.evaluate(async()=>{
+      const images=[...document.querySelectorAll('#gallery img')];
+      await Promise.all(images.map(n=>n.decode()));
+      return images.length===12&&images.every(n=>n.src.startsWith('data:image/jpeg;')&&n.naturalWidth===320)
+        &&document.querySelectorAll('#gallery [aria-pressed=true]').length===1;
+    }));
     await page.selectOption('#themePick',{index:0});
     await page.selectOption('#camera',{index:1});
     for(const style of [0,1]){

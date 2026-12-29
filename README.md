@@ -19,19 +19,25 @@ Windows x64 &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fourteen widgets &nb
 
 Group your shortcuts to grow one continuous park. Beyond the grass, look for vans braking at lights, pedestrians at crossings and trees casting shadows between the buildings. Click near a crossing to bounce a ball into the street. Cars queue for a few seconds, then pull away. Desklive draws the scene from the positions of your icons and widgets, leaving your files where you put them.
 
+## Find a scene
+
+[![The Studio gallery and Koi Garden](docs/gallery/scenes.jpg)](docs/gallery/scenes.jpg)
+
+Open **Scenes** to browse the twelve previews, including both Beach views. All the pictures are part of the app and work offline. Select a card to try it, then choose **Apply** to keep it.
+
 ## A desk of your own
 
 [![Sunlit desk with a landscape photo, coffee and notebook](docs/gallery/desk.jpg)](docs/gallery/desk.jpg)
 
 Choose **Desk → Framed photo** to put a favorite picture beside your laptop. The phone and watch show local time, and steam drifts over the coffee. Nearby icons share a larger paper note. In the demo their names appear in place of folder drawings. On Windows the original icons stay visible and clickable.
 
-## Four new ways to play
+## Four ways to play
 
 | [![Ink Parade](docs/gallery/ink.jpg)](docs/gallery/ink.jpg) | [![Ball Pit](docs/gallery/balls.jpg)](docs/gallery/balls.jpg) |
 | --- | --- |
-| **Ink Parade**<br>Pens sketch words and doodles around your icons. Click to put nearby pens to sleep. Adjust the number of pens and how long the ink lasts. | **Ball Pit**<br>Click to toss a handful of balls into the air. Change their diameter or group your icons on a larger white ball. |
+| **Ink Parade**<br>Watch brushes change pressure and pens turn as they write. Two tools can share a drawing. Click to put nearby pens to sleep. | **Ball Pit**<br>Click to toss a handful of balls into the air. Watch the large white spheres rock on impact while the icons stay put. |
 | [![Lantern Run](docs/gallery/maze.jpg)](docs/gallery/maze.jpg) | [![Koi Garden](docs/gallery/pond.jpg)](docs/gallery/pond.jpg) |
-| **Lantern Run**<br>Guide a firefly through the maze with a click. It dodges sentinels, collects lights and stays outside icon homes. A new round starts after capture. | **Koi Garden**<br>Drop food in clear water and watch koi gather around it. Choose how many fish and water lilies to include. |
+| **Lantern Run**<br>Guide a firefly through the maze with a click. Collect the pink crystals for a short shield that slows the sentinels. A new round starts after capture. | **Koi Garden**<br>Drop food into the water and follow ripples under the lilies. Your icons float on porcelain dishes. Choose how many fish and water lilies to include. |
 
 ## Take a break
 
@@ -69,7 +75,7 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 
 **Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.8 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.9 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 

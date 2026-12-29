@@ -157,8 +157,14 @@ function inkParade(c,w,icons){
     p.wait=.45;
     if(together){p.partner=null;partner.partner=null}
   }
+  let carry=0;
   function advance(dt){
-    if(dt<=0)return;
+    // Share one simulation clock across the whole crew, including pauses
+    // and joint drawings, so 30 and 60 Hz replay exactly the same paths.
+    carry+=dt;
+    while(carry>=1/120-1e-10){stepPens(1/120);carry-=1/120}
+  }
+  function stepPens(dt){
     for(let i=paths.length-1;i>=0;i--)if((paths[i].age+=dt)>life+2)paths.splice(i,1);
     for(const p of pens){
       if(p.sleep>0){p.sleep=Math.max(0,p.sleep-dt);continue}
