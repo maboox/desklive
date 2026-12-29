@@ -4,7 +4,7 @@
 function blocksPoint(o,x,y,p=0){
   return x>o.x-p&&x<o.x+o.w+p&&y>o.y-p&&y<o.y+o.h+p;
 }
-function inkParade(c,w,icons){
+function inkParade(c,w,icons,canvas){
   const r=seed(1734),fields=groupsOf(icons,32),pens=[],paths=[],life=amount('linger');
   const palette=['#174b86','#d53948','#078672','#7247a5','#e08b14','#226eb1','#263c4b','#ee6935'];
   const state={pens,paths,fields,advance,show,tap,trace};
@@ -256,6 +256,33 @@ function inkParade(c,w,icons){
     if(line.brush)c.fill(line.cached);else c.stroke(line.cached);
     if(line.tip)stroke(c,line.color,line.weight*(line.brush?.58:1),...pts.at(-1),...line.tip);
   }
+  function barrel(c,p,b,L){
+    const metal=ramp(c.createLinearGradient(-b,0,b,0),'#566977','#f8f6df','#90a3b2','#485768');
+    if(p.brush){
+      const lacquer=ramp(c.createLinearGradient(-b,0,b,0),'#392122','#e89d45','#963e1f','#381b26');
+      c.beginPath();c.moveTo(-b*.74,-32);c.quadraticCurveTo(-b,-L*.65,-2,-L-13);
+      c.quadraticCurveTo(0,-L-19,2,-L-13);c.quadraticCurveTo(b,-L*.65,b*.74,-32);
+      c.fillStyle=lacquer;c.fill();
+      c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-b*.3,-7,-b*1.4,-12,-b*.82,-24);
+      c.lineTo(b*.82,-24);c.bezierCurveTo(b*1.44,-12,b*.78,-5,0,0);
+      c.fillStyle=ramp(c.createLinearGradient(0,0,0,-24),p.color,p.color,'#5b3324','#d7854b');c.fill();
+      for(let j=-2;j<=2;j++)stroke(c,'#fff6dc62',.62,j*.6,-5,j*2.1,-13,j*1.8,-23);
+      panelRect(c,-b,-40,b*2,18,1.8,metal);
+      for(const y of [-37,-34,-25])stroke(c,'#4e5056a3',.9,-b,y,b,y);
+      stroke(c,'#ffdea5a8',1.45,-b*.4,-43,-1,-L-7);
+    }else{
+      polygon(c,p.weight>3?'#363b47':'#e6b987',-b,-17,0,1,b,-17);
+      polygon(c,p.color,-2.5,-6,0,1,2.4,-6);
+      panelRect(c,-b,-L,b*2,L-15,2,ramp(c.createLinearGradient(-b,0,b,0),'#152a3a',p.color,p.color,'#283041'));
+      panelRect(c,-b*.48,-L+1,b*.34,L-17,1,'#ffffff51');
+      panelRect(c,-b-1,-L-3,b*2+2,18,3,p.weight>3?'#354051':'#f98578');
+      panelRect(c,-b-1,-L+12,b*2+2,5,1,metal);
+      if(p.weight>3){
+        panelRect(c,-b+2,-L+2,3,23,1.5,'#c8d6dd');
+        for(let i=0;i<4;i++)stroke(c,'#fffad3bc',1,-b+2,-24-i*3,b-2,-24-i*3);
+      }
+    }
+  }
   function show(c,t){
     c.save();c.lineCap='round';c.lineJoin='round';
     for(const line of paths){
@@ -284,8 +311,10 @@ function inkParade(c,w,icons){
       const a=p.angle+fall*(p.turn-p.angle),L=(77+fall*37)*p.scale;
       // The wrist tilts more upright near an icon, including during a fall.
       let len=L;
+      const sa=Math.sin(a),ca=Math.cos(a);
       for(let j=14;j<=L;j+=5){
-        if(fields.some(o=>blocksPoint(o,p.x+Math.sin(a)*j,p.y-Math.cos(a)*j,23))){
+        const x=p.x+sa*j,y=p.y-ca*j;
+        if(fields.some(o=>blocksPoint(o,x,y,23))){
           len=Math.max(12,j-6);break;
         }
       }
@@ -295,31 +324,10 @@ function inkParade(c,w,icons){
       stroke(c,'#5341332a',b*2.35,2+z,2+z,Math.sin(a)*len+23*(1-fall)+z,-Math.cos(a)*len+9+z);
       stroke(c,'#39242032',b*1.6,1+z,1+z,Math.sin(a)*len+17*(1-fall)+z,-Math.cos(a)*len+6+z);
       c.translate(0,-z);c.rotate(a);c.scale(1,len/L);
-      const metal=ramp(c.createLinearGradient(-b,0,b,0),'#566977','#f8f6df','#90a3b2','#485768');
-      if(p.brush){
-        const lacquer=ramp(c.createLinearGradient(-b,0,b,0),'#392122','#e89d45','#963e1f','#381b26');
-        c.beginPath();c.moveTo(-b*.74,-32);c.quadraticCurveTo(-b,-L*.65,-2,-L-13);
-        c.quadraticCurveTo(0,-L-19,2,-L-13);c.quadraticCurveTo(b,-L*.65,b*.74,-32);
-        c.fillStyle=lacquer;c.fill();
-        c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-b*.3,-7,-b*1.4,-12,-b*.82,-24);
-        c.lineTo(b*.82,-24);c.bezierCurveTo(b*1.44,-12,b*.78,-5,0,0);
-        c.fillStyle=ramp(c.createLinearGradient(0,0,0,-24),p.color,p.color,'#5b3324','#d7854b');c.fill();
-        for(let j=-2;j<=2;j++)stroke(c,'#fff6dc62',.62,j*.6,-5,j*2.1,-13,j*1.8,-23);
-        panelRect(c,-b,-40,b*2,18,1.8,metal);
-        for(const y of [-37,-34,-25])stroke(c,'#4e5056a3',.9,-b,y,b,y);
-        stroke(c,'#ffdea5a8',1.45,-b*.4,-43,-1,-L-7);
-      }else{
-        polygon(c,p.weight>3?'#363b47':'#e6b987',-b,-17,0,1,b,-17);
-        polygon(c,p.color,-2.5,-6,0,1,2.4,-6);
-        panelRect(c,-b,-L,b*2,L-15,2,ramp(c.createLinearGradient(-b,0,b,0),'#152a3a',p.color,p.color,'#283041'));
-        panelRect(c,-b*.48,-L+1,b*.34,L-17,1,'#ffffff51');
-        panelRect(c,-b-1,-L-3,b*2+2,18,3,p.weight>3?'#354051':'#f98578');
-        panelRect(c,-b-1,-L+12,b*2+2,5,1,metal);
-        if(p.weight>3){
-          panelRect(c,-b+2,-L+2,3,23,1.5,'#c8d6dd');
-          for(let i=0;i<4;i++)stroke(c,'#fffad3bc',1,-b+2,-24-i*3,b-2,-24-i*3);
-        }
-      }
+      if(canvas&&fall===0){
+        p.art??=stamp(canvas,26,124,g=>{g.translate(0,59);barrel(g,p,b,L)},4);
+        c.drawImage(p.art,-13,-121,26,124);
+      }else barrel(c,p,b,L);
       c.restore();
       if(f>.8){c.fillStyle='#2e5379';c.font='italic bold 16px serif';c.fillText('z Z',p.x+20,p.y-31+5*Math.sin(t*4))}
     }
@@ -336,8 +344,7 @@ function inkParade(c,w,icons){
   return state;
 }
 
-// A packed bed of spring-mounted spheres. Neighbors exchange horizontal
-// impulses while airborne balls are rendered in a separate depth pass.
+// A bed of spring-mounted spheres with projected circle contacts.
 function ballPit(c,w,icons,canvas,scale){
   const r=seed(2922),balls=[],white=[],sprites=[],pitch=Math.max(amount('diameter'),Math.sqrt(w*1000/1550));
   const colors=[['#ffac80','#ff5338','#91123a'],['#fff488','#ffc537','#dd6310'],['#85f6ff','#12c0da','#175692'],['#ff9bce','#fb4e8d','#9a2471'],['#b2a1ff','#716af8','#422892'],['#baffcd','#35dba5','#0d806e'],['#a4d3ff','#548cff','#2236b8']];
@@ -368,65 +375,138 @@ function ballPit(c,w,icons,canvas,scale){
     b.scale(px/3,px/3);haze(b,1.67,1.82,1.29,1.18,'#0e112de6');
     sphere(b,1.5,1.5,1,color);sprites.push(buffer);
   }
-  for(let row=0;row*pitch*.84<1000+pitch;row++)for(let i=-1;i*pitch<w+pitch;i++){
-    const x=(i+(row%2)*.5+r()*.24)*pitch,y=(row*.84+r()*.2)*pitch,R=pitch*(.48+r()*.073);
-    balls.push({x,y,X:x,Y:y,ox:x,oy:y,R,vx:0,vy:0,z:0,vz:0,id:Math.floor(r()*colors.length),depth:r()});
+  // Irregular close packing. The centre and radius used for contact are
+  // exactly those painted, including the perspective change during flight.
+  for(let row=0;row*pitch*.884<1000+pitch;row++)for(let i=-1;i*pitch<w+pitch;i++){
+    const ox=(i+.5*(row%2)+.18*Math.sin(row*.84)+.28*(r()-.5))*pitch*1.018;
+    const oy=(row*.884+.12*Math.sin(i*.65)+.23*(r()-.5))*pitch;
+    const size=pitch*(.452+r()*.083);
+    balls.push({x:ox,y:oy,X:ox,Y:oy,ox,oy,size,R:size,goal:size,from:size,
+      vx:0,vy:0,z:0,vz:0,id:Math.floor(r()*colors.length),depth:r()});
   }
   balls.sort((a,b)=>a.depth-b.depth);
-  // Keep the entire bed, including balls underneath the icon spheres.
-  // A move changes only the springs in the two affected neighborhoods.
-  let fade=1;
-  const affected=new Set();
-  function rehome(anchors,snap=false){
-    const unclaimed=new Set(white);
+  const cell=pitch*1.18,stride=Math.ceil(w/cell)+11;
+  const heads=new Int32Array(stride*(Math.ceil(1000/cell)+11)),next=new Int32Array(balls.length);
+  const gap=.32;
+  // Resolve penetration as well as velocity. White balls are heavy, with
+  // spring-loaded centres and a short leash so their icons never move.
+  function solve(list,anchors,impulse,finish=false){
+    heads.fill(-1);
+    for(let i=0;i<list.length;i++){
+      const b=list[i];
+      if(!b.R)continue;
+      for(const o of anchors){
+        const limit=o.R+b.R+gap,dx=b.x-o.x,dy=b.y-o.y;
+        if(!o.R||Math.abs(dx)>=limit||Math.abs(dy)>=limit)continue;
+        const ds=dx*dx+dy*dy;
+        if(ds>=limit*limit)continue;
+        const d=Math.sqrt(ds);
+        if(finish){b.fit=Math.min(b.fit,Math.max(0,d-o.R-gap));continue}
+        const nx=d?dx/d:1,ny=d?dy/d:0;
+        b.x+=nx*(limit-d);b.y+=ny*(limit-d);
+        if(impulse){
+          const recoil=clamp((b.R/o.R)**2,.035,.28);
+          const kick=Math.min(0,(b.vx-o.vx)*nx+(b.vy-o.vy)*ny)*1.45/(1+recoil);
+          b.vx-=nx*kick;b.vy-=ny*kick;o.vx+=nx*kick*recoil;o.vy+=ny*kick*recoil;
+        }
+      }
+      const col=clamp(5+Math.floor(b.x/cell),1,stride-2);
+      const row=clamp(5+Math.floor(b.y/cell),1,heads.length/stride-2);
+      const key=col+stride*row;
+      for(let y=key-stride;y<=key+stride;y+=stride)for(let k=y-1;k<=y+1;k++){
+        for(let m=heads[k];m!==-1;m=next[m]){
+          const q=list[m],dx=b.x-q.x,dy=b.y-q.y,ds=dx*dx+dy*dy;
+          const limit=b.R+q.R+gap;
+          if(ds>=limit*limit)continue;
+          const d=Math.sqrt(ds);
+          if(finish){
+            // A dense cluster may still be under pressure after the bounded
+            // solver. Share any remaining compression between both skins.
+            const ratio=Math.max(0,d-gap)/(b.R+q.R);
+            b.fit=Math.min(b.fit,b.R*ratio);q.fit=Math.min(q.fit,q.R*ratio);
+            continue;
+          }
+          const nx=d?dx/d:1,ny=d?dy/d:0;
+          const a=q.R*q.R/(q.R*q.R+b.R*b.R),push=limit-d;
+          b.x+=nx*push*a;b.y+=ny*push*a;q.x-=nx*push*(1-a);q.y-=ny*push*(1-a);
+          if(impulse){
+            const kick=Math.min(0,(b.vx-q.vx)*nx+(b.vy-q.vy)*ny)*1.35;
+            b.vx-=nx*kick*a;b.vy-=ny*kick*a;q.vx+=nx*kick*(1-a);q.vy+=ny*kick*(1-a);
+          }
+        }
+      }
+      next[i]=heads[key];heads[key]=i;
+    }
+  }
+  function fit(list,anchors){
+    for(const b of list)b.fit=b.R;
+    solve(list,anchors,false,true);
+    for(const b of list)b.R=b.fit;
+  }
+  // Merge reservations that cannot fit side by side even with full recoil.
+  function islands(anchors){
+    const groups=[];
     for(const a of groupsOf(anchors,42)){
-      const X=a.x+a.w/2,Y=a.y+a.h/2,dest=Math.hypot(a.w,a.h)*.5+17;
-      let o=white.find(v=>unclaimed.has(v)&&Math.abs(v.X-X)<.5&&Math.abs(v.Y-Y)<.5);
+      let {x,y,w,h}=a;
+      for(let i=0;i<groups.length;){
+        const o=groups[i];
+        if(Math.hypot(x+w/2-o.x,y+h/2-o.y)>=Math.hypot(w,h)/2+17+o.R+15){i++;continue}
+        const l=Math.min(x,o.l),u=Math.min(y,o.u);
+        w=Math.max(x+w,o.l+o.w)-l;h=Math.max(y+h,o.u+o.h)-u;
+        x=l;y=u;groups.splice(i,1);i=0;
+      }
+      groups.push({l:x,u:y,w,h,x:x+w/2,y:y+h/2,R:Math.hypot(w,h)/2+17});
+    }
+    return groups;
+  }
+  // Relax the initial jitter once. These coordinates remain the exact
+  // unoccupied rest pose even after many edits and layout reversals.
+  for(let i=0;i<32;i++)solve(balls,[],false);
+  fit(balls,[]);
+  for(const b of balls){b.ox=b.x;b.oy=b.y;b.size=b.R}
+  let fade=1;
+  function rehome(anchors,snap=false){
+    const goals=islands(anchors),unclaimed=new Set(white);
+    for(const {x:X,y:Y,R} of goals){
+      let o=white.find(v=>unclaimed.has(v)&&Math.abs(v.X-X)<.01&&Math.abs(v.Y-Y)<.01);
       if(!o){
         o={x:X,y:Y,X,Y,R:0,alpha:0,vx:0,vy:0,contacts:[]};
         white.push(o);
       }
-      o.dest=dest;unclaimed.delete(o);
+      o.dest=R;unclaimed.delete(o);
     }
     for(const o of unclaimed)o.dest=0;
     for(const o of white){
       o.from=o.R;o.opacity=o.alpha;o.contacts=[];
-      const reach=Math.max(o.R,o.dest)+2.4*pitch;
-      for(const b of balls){
-        if((b.ox-o.X)**2+(b.oy-o.Y)**2>reach*reach)continue;
-        o.contacts.push(b);affected.add(b);
-      }
+      const reach=Math.max(o.R,o.dest)+3.6*pitch;
+      for(const b of balls)if((b.ox-o.X)**2+(b.oy-o.Y)**2<reach*reach)o.contacts.push(b);
     }
-    fade=snap?1:0;inflate(fade);
-    if(!snap)state.active=Math.max(state.active,3.8);
+    const bed=balls.map(b=>({x:b.ox,y:b.oy,R:b.size}));
+    for(const b of bed)for(const o of goals){
+      if((b.x-o.x)**2+(b.y-o.y)**2<(o.R+.12*b.R)**2){b.R=0;break}
+    }
+    // Compute a valid resting pose only when the layout changes.
+    if(goals.length){
+      for(let i=0;i<28;i++)solve(bed,goals,false);
+      fit(bed,goals);
+    }
+    for(let i=0;i<balls.length;i++){
+      const b=balls[i],p=bed[i];
+      b.X=p.x;b.Y=p.y;b.from=b.R/(1+.075*Math.min(1,b.z/210));b.goal=p.R;
+    }
+    fade=snap?1:0;
+    if(snap)settle();else state.active=Math.max(state.active,3.8);
   }
-  function inflate(u){
-    const t=u*u*(3-2*u);
-    for(const b of affected){b.X=b.ox;b.Y=b.oy;b.front=false;b.under=false}
-    for(const o of white){
-      o.R=o.from+(o.dest-o.from)*t;o.alpha=o.opacity+((o.dest?1:0)-o.opacity)*t;
-      if(o.R<1)continue;
-      for(const b of o.contacts){
-        const dx=b.ox-o.X,dy=b.oy-o.Y,d=Math.sqrt(dx*dx+dy*dy)||.01;
-        if(d>o.R+1.9*b.R)continue;
-        const edge=d-o.R;
-        const push=clamp((1.85*b.R-edge)/(1.65*b.R))*clamp(1.05+edge/(b.R*1.6))*b.R*.71*o.alpha;
-        b.X+=push*dx/d;b.Y+=push*dy/d;
-        if(edge< -1.7*b.R&&o.alpha>.99)b.under=true;
-        if(b.oy>o.Y&&edge>b.R*.53&&edge<b.R*1.22)b.front=true;
-      }
+  function settle(){
+    for(const b of balls){
+      b.x=b.X;b.y=b.Y;b.R=b.goal;b.z=b.vx=b.vy=b.vz=0;
     }
-    if(u===1){
-      for(let j=white.length-1;j>=0;j--)if(!white[j].dest)white.splice(j,1);
-      affected.clear();
-    }
+    for(const o of white){o.x=o.X;o.y=o.Y;o.vx=o.vy=0;o.R=o.dest;o.alpha=1}
+    state.active=0;
   }
-  // Flat linked lists avoid allocating a Map and one array per cell each step.
-  const cell=pitch*1.18,stride=Math.ceil(w/cell)+9;
-  const heads=new Int32Array(stride*(Math.ceil(1000/cell)+9)),next=new Int32Array(balls.length);
   function tap(x,y){
     for(const b of balls){
-      if(b.under)continue;
+      if(!b.R)continue;
       const d=Math.hypot(b.x-x,b.y-y),force=clamp(1-d/Math.max(306,pitch*4.25));
       if(!force)continue;
       const a=Math.atan2(b.y-y,b.x-x)+(r()-.5)*.49;
@@ -440,99 +520,80 @@ function ballPit(c,w,icons,canvas,scale){
     state.active=4.8;return true;
   }
   function advance(dt){
-    if(state.active<=0)return;
-    state.active-=dt;
-    if(fade<1){fade=Math.min(1,fade+dt/1.04);inflate(fade)}
-    const sub=Math.max(1,Math.ceil(dt*65)),step=dt/sub;
+    if(state.active<=0||dt<=0)return;
+    const sub=Math.max(1,Math.ceil(dt*60)),step=dt/sub;
     for(let n=0;n<sub;n++){
-      for(const o of white){
+      state.active-=step;
+      if(state.active<=0){settle();return}
+      fade=Math.min(1,fade+step/1.04);
+      const t=fade*fade*(3-2*fade);
+      for(let j=white.length-1;j>=0;j--){
+        const o=white[j];
+        if(fade===1&&!o.dest){white.splice(j,1);continue}
+        o.R=o.from+(o.dest-o.from)*t;o.alpha=o.opacity+((o.dest?1:0)-o.opacity)*t;
         o.vx+=((o.X-o.x)*68-o.vx*8.6)*step;o.vy+=((o.Y-o.y)*68-o.vy*8.6)*step;
         o.x+=o.vx*step;o.y+=o.vy*step;
         const d=Math.hypot(o.x-o.X,o.y-o.Y);
         if(d>7){o.x=o.X+(o.x-o.X)*7/d;o.y=o.Y+(o.y-o.Y)*7/d;o.vx*=.61;o.vy*=.61}
-        if(state.active<=0)Object.assign(o,{x:o.X,y:o.Y,vx:0,vy:0});
       }
-      heads.fill(-1);
-      for(let index=0;index<balls.length;index++){
-        const b=balls[index];
-        if(b.under){b.x=b.X;b.y=b.Y;b.z=b.vx=b.vy=b.vz=0;continue}
-        if(state.active<=0){Object.assign(b,{x:b.X,y:b.Y,z:0,vx:0,vy:0,vz:0});continue}
+      // A short icon drag can put the new centre inside the retiring ball.
+      // Let the old one yield first, then admit the growing one in the gap.
+      if(fade<1)for(const o of white)if(o.dest)for(const q of white)if(!q.dest&&q.R)
+        o.R=Math.min(o.R,Math.max(0,Math.hypot(o.x-q.x,o.y-q.y)-q.R-gap));
+      for(const b of balls){
+        const nominal=b.from+(b.goal-b.from)*t;
+        if(nominal<.2){b.R=0;b.x=b.X;b.y=b.Y;b.vx=b.vy=b.vz=b.z=0;continue}
+        const lastZ=b.z;
         b.vz-=1480*step;b.z+=b.vz*step;
         if(b.z<0){b.z=0;b.vz=b.vz< -86?-b.vz*.33:0}
         const drag=b.z>10?3.3:8.2;
         b.vx+=((b.X-b.x)*19-drag*b.vx)*step;b.vy+=((b.Y-b.y)*19-drag*b.vy)*step;
-        b.x+=b.vx*step;b.y+=b.vy*step;
+        b.x+=b.vx*step;b.y+=b.vy*step-(b.z-lastZ)*.16;
+        b.R=nominal*(1+.075*Math.min(1,b.z/210));
         if(b.x< -pitch||b.x>w+pitch)b.vx*=-.58;
         if(b.y< -pitch||b.y>1000+pitch)b.vy*=-.58;
         b.x=clamp(b.x,-pitch,w+pitch);b.y=clamp(b.y,-pitch,1000+pitch);
-        for(const o of white){
-          const dx=b.x-o.x,dy=b.y-o.y,bound=o.R+b.R*.88;
-          if(o.R<1||Math.abs(dx)>=bound||Math.abs(dy)>=bound)continue;
-          const d=Math.sqrt(dx*dx+dy*dy)||1,m=Math.min(bound,Math.hypot(b.X-o.X,b.Y-o.Y));
-          if(d<m){
-            b.x+=dx/d*(m-d);b.y+=dy/d*(m-d);
-            const kick=Math.min(0,((b.vx-o.vx)*dx+(b.vy-o.vy)*dy)/d)*1.37;
-            const recoil=kick*clamp((b.R/o.R)**2,.048,.29);
-            o.vx+=dx/d*recoil;o.vy+=dy/d*recoil;
-            b.vx-=kick*dx/d;b.vy-=kick*dy/d;
-          }
+        if(fade<1)for(const o of white){
+          if(!o.R)continue;
+          const dx=b.x-o.x,dy=b.y-o.y;
+          if(dx*dx+dy*dy>= (o.R+b.R)**2)continue;
+          if(!b.goal||!b.from)b.R=Math.min(b.R,Math.max(0,Math.sqrt(dx*dx+dy*dy)-o.R-gap));
         }
-        const key=3+Math.floor(b.x/cell)+stride*(3+Math.floor(b.y/cell));
-        for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-          for(let m=heads[key+i+j*stride];m!==-1;m=next[m]){
-            const q=balls[m],dx=q.x-b.x,dy=q.y-b.y,dz=b.z-q.z,ds=dx*dx+dy*dy+dz*dz;
-            if(ds>(b.R+q.R)**2*.8464||!ds)continue;
-            const impact=Math.min(0,((q.vx-b.vx)*dx+(q.vy-b.vy)*dy)/ds)*.58;
-            b.vx+=dx*impact;b.vy+=dy*impact;q.vx-=dx*impact;q.vy-=dy*impact;
-          }
-        }
-        next[index]=heads[key];heads[key]=index;
+      }
+      solve(balls,white,true);
+      if(state.active<.88){
+        const k=step/(state.active+step);
+        for(const b of balls){b.x+=(b.X-b.x)*k;b.y+=(b.Y-b.y)*k}
       }
     }
+    solve(balls,white,false);
+    fit(balls,white);
   }
   function show(c){
-    const flying=[],front=[];
-    const paintBall=b=>{
-      const R=b.R*(1+b.z*.0015);
-      c.drawImage(sprites[b.id],b.x-R*1.5,b.y-b.z*.45-R*1.5,R*3,R*3);
-    };
     for(const b of balls){
-      if(b.under)continue;
-      if(b.z>1){haze(c,b.x+9,b.y+12,b.R*1.42,b.R,'#1416329a');flying.push(b)}
-      else if(b.front)front.push(b);else paintBall(b);
+      const R=b.R;
+      if(R<.2||b.x< -R*1.5||b.x>w+R*1.5||b.y< -R*1.5||b.y>1000+R*1.5)continue;
+      if(b.z>1)haze(c,b.x+9,b.y+12+b.z*.16,R*1.42,R,'#1416329a');
+      c.drawImage(sprites[b.id],b.x-R*1.5,b.y-R*1.5,R*3,R*3);
     }
-
     for(const o of white){
       if(o.R<1)continue;
       c.save();c.globalAlpha=o.alpha;
       haze(c,o.x+9,o.y+14,o.R*1.22,o.R*1.24,'#0d1536d6');
       sphere(c,o.x,o.y,o.R,['#ffffff','#fff','#dde5ed'],true);
-      c.save();c.beginPath();c.arc(o.x,o.y,o.R-.5,0,TAU);c.clip();
+      c.beginPath();c.arc(o.x,o.y,o.R-.5,0,TAU);c.clip();
       for(const b of o.contacts){
-        const angle=Math.atan2(b.y-o.y,b.x-o.x),distance=Math.hypot(b.x-o.x,b.y-o.y);
-        if(distance>o.R+1.75*b.R||b.z>20)continue;
-        const x=o.x+Math.cos(angle)*o.R,y=o.y+Math.sin(angle)*o.R;
-        haze(c,x,y,b.R*.84,b.R*.61,colors[b.id][1]+'55',angle+1.57);
+        if(!b.R||b.z>20)continue;
+        const dx=b.x-o.x,dy=b.y-o.y,d=dx*dx+dy*dy;
+        if(d>(o.R+1.75*b.R)**2||!d)continue;
+        const k=o.R/Math.sqrt(d);
+        haze(c,o.x+dx*k,o.y+dy*k,b.R*.84,b.R*.61,colors[b.id][1]+'55',Math.atan2(dy,dx)+1.57);
       }
-      c.restore();c.restore();
-    }
-    // A passing ball can skim the rim but never cover a shortcut.
-    for(const b of [...front,...flying.sort((a,b)=>a.z-b.z)]){
-      const R=b.R*(1+b.z*.0015);
-      if(!white.some(o=>Math.hypot(b.x-o.x,b.y-b.z*.45-o.y)<o.R+R-7))paintBall(b);
-      else{
-        c.save();
-        for(const o of white){
-          if(o.R<=7)continue;
-          c.beginPath();c.rect(-500,-500,w+1000,2000);c.moveTo(o.x+o.R-7,o.y);c.arc(o.x,o.y,o.R-7,0,TAU);c.clip('evenodd');
-        }
-        paintBall(b);c.restore();
-      }
+      c.restore();
     }
   }
   const state={balls,white,active:0,advance,show,tap,rehome};
   rehome(icons,true);
-  for(const b of balls){b.x=b.X;b.y=b.Y}
   return state;
 }
 
@@ -669,20 +730,27 @@ function lanternRun(c,w,icons){
       if((i&&!state.charge&&Math.hypot(b.x-hero.x,b.y-hero.y)<30)||!state.left)state.delay=1.3;
     }
   }
+  let trail,trailLeft=-1,trailRound=-1;
   function show(c,t){
-    // The light trails are consumed as the firefly travels each corridor.
-    c.fillStyle='#ffeab4';c.beginPath();
-    for(const n of area)if(n.glow){
-      if(!n.crystal){c.moveTo(n.x+3.4,n.y);c.arc(n.x,n.y,3.4,0,TAU)}
-      for(const q of n.links){
-        if(!q.glow||q.id<n.id)continue;
-        for(let j=1;j<3;j++){
-          const x=n.x+(q.x-n.x)*j/3,y=n.y+(q.y-n.y)*j/3;
-          c.moveTo(x+2.25,y);c.arc(x,y,2.25,0,TAU);
+    // Connectivity changes only when a dot is eaten or a round starts.
+    c.fillStyle='#ffeab4';
+    if(!trail||trailLeft!==state.left||trailRound!==state.round){
+      trail=typeof Path2D==='undefined'?null:new Path2D();
+      trailLeft=state.left;trailRound=state.round;
+      const path=trail||c;
+      if(!trail)c.beginPath();
+      for(const n of area)if(n.glow){
+        if(!n.crystal){path.moveTo(n.x+3.4,n.y);path.arc(n.x,n.y,3.4,0,TAU)}
+        for(const q of n.links){
+          if(!q.glow||q.id<n.id)continue;
+          for(let j=1;j<3;j++){
+            const x=n.x+(q.x-n.x)*j/3,y=n.y+(q.y-n.y)*j/3;
+            path.moveTo(x+2.25,y);path.arc(x,y,2.25,0,TAU);
+          }
         }
       }
     }
-    c.fill();
+    if(trail)c.fill(trail);else c.fill();
     for(const n of area)if(n.glow&&n.crystal){
       const size=8+Math.sin(n.i*.5+n.j*.3+t*4)*1.3;
       c.save();c.translate(n.x,n.y);haze(c,0,0,27,27,'#f761afa3');
@@ -1044,9 +1112,10 @@ function koiGarden(c,w,icons,canvas,scale=1,prior){
       let dist=Infinity,target=null;
       const mouthX=b.x+Math.cos(b.a)*47*b.size,mouthY=b.y+Math.sin(b.a)*47*b.size;
       for(const q of food){
-        const d=Math.hypot(q.x-mouthX,q.y-mouthY);
+        const d=(q.x-mouthX)**2+(q.y-mouthY)**2;
         if(d<dist){dist=d;target=q}
       }
+      if(target)dist=Math.sqrt(dist);
       if(target&&dist<17&&target.age>.23){
         food.splice(food.indexOf(target),1);state.eaten++;
         if(rings.length<16)rings.push({x:target.x,y:target.y,t:1.55});
@@ -1062,8 +1131,9 @@ function koiGarden(c,w,icons,canvas,scale=1,prior){
       b.speed+=(speed-b.speed)*Math.min(1,dt*2);
       let dx=Math.cos(aim),dy=Math.sin(aim);
       for(const q of koi)if(q!==b){
-        const X=b.x-q.x,Y=b.y-q.y,d=Math.sqrt(X*X+Y*Y)||1;
-        if(d<89){const f=(1-d/89)*(target?.58:1.9);dx+=X*f/d;dy+=Y*f/d}
+        const X=b.x-q.x,Y=b.y-q.y,d2=X*X+Y*Y;
+        if(d2>=89*89)continue;
+        const d=Math.sqrt(d2)||1,f=(1-d/89)*(target?.58:1.9);dx+=X*f/d;dy+=Y*f/d;
       }
       for(const o of pads){
         const X=(b.x-o.x)/(o.A+37),Y=(b.y-o.y)/(o.B+37),d=Math.hypot(X,Y)||1;
@@ -1111,12 +1181,13 @@ function koiGarden(c,w,icons,canvas,scale=1,prior){
     }
     for(const q of rings){
       const alpha=clamp(1-q.t/1.94);if(!alpha)continue;
-      c.save();c.globalAlpha=alpha*.82;
+      c.save();c.globalAlpha=alpha*.82;c.beginPath();c.fillStyle='#e1fff6';
       for(let j=0;j<14;j++){
         const a=j*2.39,d=q.t*(23+12*Math.sin(j*78));
-        oval(c,q.x+Math.cos(a)*d,q.y+Math.sin(a)*d,1.5,1.1,'#e1fff6',a);
+        const x=q.x+Math.cos(a)*d,y=q.y+Math.sin(a)*d;
+        c.moveTo(x+Math.cos(a)*1.5,y+Math.sin(a)*1.5);c.ellipse(x,y,1.5,1.1,a,0,TAU);
       }
-      c.restore();
+      c.fill();c.restore();
     }
     for(const p of pads)floatPorcelain(c,p,t);
     for(const q of food){
@@ -1173,11 +1244,11 @@ function createShoal(g,canvas){
     uniform float t;
     out vec4 color;
     void main(){
-      vec4 art=texture(markings,uv);
       if(shadow>.5){
         float a=textureLod(markings,uv,3.).a*.36;
         color=vec4(vec3(.006,.093,.149)*a,a);
       }else{
+        vec4 art=texture(markings,uv);
         vec2 shift=vec2(sin(t*.76+point.x*.022),cos(t*.52-point.y*.019))*2.4;
         float line=texture(grain,(point*.274+shift+vec2(.96,-.41)*t)/512.).g;
         vec3 gloss=vec3(.63,.98,1.)*exp(-19.*line)*.26;

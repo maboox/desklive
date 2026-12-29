@@ -17,7 +17,7 @@ const fs=require('node:fs');
       await page.screenshot({path:'gallery/'+name+'.jpg',type:'jpeg',quality:90});
       if(errors.length)throw Error(errors.join('\n'));
     };
-    for(const [name,index] of [['city',5],['ink',7],['balls',8],['maze',9],['pond',10]]){
+    for(const [name,index] of [['meadow',1],['city',5],['ink',7],['balls',8],['maze',9],['pond',10]]){
       await page.evaluate(({index,name})=>{
         items=cornerLayout(W);
         if(index>=5)items=[{x:18,y:24,w:65,h:74},...Array.from({length:6},(_,j)=>({x:W-260+(j%3)*86,y:23+Math.floor(j/3)*86,w:70,h:76}))];

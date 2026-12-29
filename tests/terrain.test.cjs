@@ -410,3 +410,36 @@ test('manual ink respects icons, fades, and cycles hues independently of the pen
   for(let n=0;n<110;n++)s.advance(.1);
   assert.equal(lines().length,0);
 });
+
+test('actual painted radii stay separated through impacts, flight and successive icon moves',()=>{
+  const make=new Function(terrainScript+objects+fs.readFileSync('src/Beach/playgrounds.js','utf8')+
+    ';theme=8;return (pitch,...args)=>{counts[9].diameter=pitch;return ballPit(...args)}')();
+  for(const pitch of [42,74,105]){
+    const anchor=[{x:825,y:452,w:70,h:70}];
+    const s=make(pitch,context,16000/9,anchor,()=>({getContext:()=>context}),1);
+    function check(frame){
+      const live=s.balls.concat(s.white).filter(b=>b.R>0).sort((a,b)=>a.x-b.x);
+      const maxR=live.reduce((m,b)=>Math.max(m,b.R),0);
+      assert.ok(live.length>130&&Number.isFinite(maxR));
+      for(let i=0;i<live.length;i++){
+        const a=live[i];
+        for(let j=i+1;j<live.length&&live[j].x-a.x<maxR+a.R;j++){
+          const b=live[j];
+          if((a.x-b.x)**2+(a.y-b.y)**2<(a.R+b.R)**2)
+            assert.fail('Overlapping spheres at diameter '+pitch+', frame '+frame);
+        }
+      }
+    }
+    check(0);
+    for(let i=1;i<=360;i++){
+      if(i<54&&i%9===1)s.tap(817+i*2,490);
+      if(i===74||i===79||i===84){anchor[0].x+=40;s.rehome(anchor)}
+      if(i===90)s.rehome([{x:936,y:500,w:70,h:70},{x:782,y:520,w:72,h:144},{x:282,y:230,w:320,h:192}]);
+      if(i===113)s.rehome(anchor);
+      s.advance(i%13===1?.06:1/60);
+      check(i);
+    }
+    assert.equal(s.active,0);
+    assert.ok(s.balls.filter(b=>b.R>=b.size*.95).length>s.balls.length*.94);
+  }
+});
