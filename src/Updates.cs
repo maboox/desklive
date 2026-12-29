@@ -16,7 +16,9 @@ internal static class Updates
 {
     internal sealed record Release(Version Version, Uri Installer, long Size, string Digest);
     const string Api = "https://api.github.com/repos/maboox/desklive/releases/latest";
-    const string Root = "https://github.com/maboox/desklive/releases/download/";
+    const string Releases = "https://github.com/maboox/desklive/releases/";
+    const string Root = Releases+"download/";
+    const long MaxSize=160*1024*1024;
     const string FileName = "Desklive-Setup.exe";
     static readonly Version Current = new(typeof(Program).Assembly.GetName().Version!.ToString(3));
     static readonly HttpClient Client = new(new HttpClientHandler {
@@ -25,18 +27,24 @@ internal static class Updates
 
     static Updates() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("Desklive/"+Current);
 
+    static Version ReadTag(string tag)
+    {
+        if(!tag.StartsWith('v') || !Version.TryParse(tag[1..],out var ver) ||
+            ver.Build<0 || ver.Revision!=-1 || tag!="v"+ver)throw new InvalidDataException();
+        return ver;
+    }
+
     static Release? Parse(JsonElement root, Version current)
     {
         if(root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())return null;
         string tag=root.GetProperty("tag_name").GetString() ?? "";
-        if(!tag.StartsWith('v') || !Version.TryParse(tag[1..],out var ver) ||
-            ver.Build<0 || ver.Revision!=-1 || tag!="v"+ver)throw new InvalidDataException();
+        var ver=ReadTag(tag);
         if(ver<=current)return null;
         var item=root.GetProperty("assets").EnumerateArray().Single(a=>a.GetProperty("name").GetString()==FileName);
         string url=Root+tag+"/"+FileName;
         long size=item.GetProperty("size").GetInt64();
         var digest=item.GetProperty("digest").GetString();
-        if(item.GetProperty("browser_download_url").GetString()!=url || size is <1 or >167772160 ||
+        if(item.GetProperty("browser_download_url").GetString()!=url || size is <1 or >MaxSize ||
             digest is not { Length:71 } || !digest.StartsWith("sha256:",StringComparison.Ordinal) ||
             !digest.Skip(7).All(Uri.IsHexDigit))throw new InvalidDataException();
         return new(ver,new Uri(url),size,digest[7..]);
@@ -44,8 +52,57 @@ internal static class Updates
 
     internal static async Task<Release?> Latest(CancellationToken token, Version? baseline=null)
     {
-        using var doc=JsonDocument.Parse(await Client.GetByteArrayAsync(Api,token));
-        return Parse(doc.RootElement,baseline??Current);
+        try
+        {
+            using var doc=JsonDocument.Parse(await Client.GetByteArrayAsync(Api,token));
+            return Parse(doc.RootElement,baseline??Current);
+        }
+        catch(HttpRequestException e) when ((int?)e.StatusCode is 403 or 429)
+        {
+            // Public API throttling on a shared IP. Use GitHub's stable-release
+            // redirect, pin the numeric tag and read the matching manifest.
+            return await FromManifest(baseline??Current,token);
+        }
+    }
+
+    static string ReadDigest(string manifest)
+    {
+        string entry=manifest.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)
+            .Single(l=>l.EndsWith("  "+FileName,StringComparison.Ordinal));
+        if(entry.Length!=66+FileName.Length || !entry.Take(64).All(Uri.IsHexDigit))throw new InvalidDataException();
+        return entry[..64];
+    }
+
+    static async Task<Release?> FromManifest(Version baseline,CancellationToken cancel)
+    {
+        using var limit=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(TimeSpan.FromSeconds(45));
+        var token=limit.Token;
+        using var response=await Client.GetAsync(Releases+"latest",HttpCompletionOption.ResponseHeadersRead,token);
+        const string prefix=Releases+"tag/";
+        if((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) ||
+           response.Headers.Location is not Uri location)throw new InvalidDataException();
+        var target=new Uri(new Uri(Releases),location).AbsoluteUri;
+        if(!target.StartsWith(prefix,StringComparison.Ordinal))throw new InvalidDataException();
+        var tag=target[prefix.Length..];
+        var ver=ReadTag(tag);
+        if(ver<=baseline)return null;
+        Uri uri=new(Root+tag+"/SHA256SUMS.txt");
+        for(int hops=0;hops<=3;hops++)
+        {
+            using var sums=await Client.GetAsync(uri,token);
+            if(sums.StatusCode==HttpStatusCode.OK)
+            {
+                string sha=ReadDigest(await sums.Content.ReadAsStringAsync(token));
+                // The checksum file doesn't give a byte length. Require a bounded
+                // Content-Length when the user approves the installer download.
+                return new(ver,new Uri(Root+tag+"/"+FileName),0,sha);
+            }
+            if((int)sums.StatusCode is not (301 or 302 or 303 or 307 or 308) ||
+               sums.Headers.Location is not Uri next || !AllowedAsset(next))throw new InvalidDataException();
+            uri=next;
+        }
+        throw new InvalidDataException();
     }
 
     static bool AllowedAsset(Uri uri) => uri.IsAbsoluteUri && uri.Scheme==Uri.UriSchemeHttps &&
@@ -54,7 +111,7 @@ internal static class Updates
 
     static async Task<bool> Matches(Stream data, Release release, CancellationToken token)
     {
-        if(data.Length!=release.Size)return false;
+        if(data.Length is <1 or >MaxSize || (release.Size!=0 && data.Length!=release.Size))return false;
         data.Position=0;
         var digest=await SHA256.HashDataAsync(data,token);
         return Convert.ToHexString(digest).Equals(release.Digest,StringComparison.OrdinalIgnoreCase);
@@ -83,7 +140,8 @@ internal static class Updates
                 url=next;
                 continue;
             }
-            if(response.StatusCode!=HttpStatusCode.OK ||
+            if(release.Size==0)release=release with {Size=response.Content.Headers.ContentLength??0};
+            if(release.Size is <1 or >MaxSize || response.StatusCode!=HttpStatusCode.OK ||
                (response.Content.Headers.ContentLength is long length && length!=release.Size))
                 throw new InvalidDataException();
             await using var source=await response.Content.ReadAsStreamAsync(token);
@@ -118,7 +176,14 @@ internal static class Updates
         {
             var release=await Latest(default,new Version(0,0,0));
             if(release==null)return 5;
-            await Download(release,new Progress<int>(),default);
+            if(release.Size>0)
+            {
+                var mirror=await FromManifest(new Version(0,0,0),default);
+                if(mirror==null || mirror.Version!=release.Version ||
+                   !release.Digest.Equals(mirror.Digest,StringComparison.OrdinalIgnoreCase))return 8;
+            }
+            try { await Download(release,new Progress<int>(),default); }
+            catch(Exception) { return 9; }
             return 0;
         }
         catch(HttpRequestException e) when ((int?)e.StatusCode is 403 or 429) { return 6; }
@@ -145,6 +210,8 @@ internal static class Updates
         {
             try { Read(value);return false; } catch(InvalidDataException) { }
         }
+        if(ReadDigest(release.Digest+"  "+FileName+"\r\n")!=release.Digest)return false;
+        try { ReadDigest("bad  "+FileName);return false; } catch(InvalidDataException) { }
         using var stream=new MemoryStream(bytes);
         if(!Matches(stream,release,default).GetAwaiter().GetResult())return false;
         bytes[0]^=1;

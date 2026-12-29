@@ -41,8 +41,7 @@ jobs:
         shell: pwsh
         run: |
           $result = Start-Process ./portable/Desklive.exe -ArgumentList '--verify-latest' -Wait -PassThru
-          if ($result.ExitCode -eq 6) { Write-Warning 'Public API rate limit. Skipped live check.' }
-          elseif ($result.ExitCode -ne 0) { throw "Live update check failed ($($result.ExitCode))" }
+          if ($result.ExitCode -ne 0) { throw "Live update check failed ($($result.ExitCode))" }
           else { Write-Output 'Previous public download verified against release metadata.' }
       - name: Create and exercise the per-user upgrade installer
         shell: pwsh

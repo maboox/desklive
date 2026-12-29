@@ -1,23 +1,31 @@
-## Two new wallpapers and three computer opponents
+## Desklive 0.8.0
 
-[Windows installer](https://github.com/maboox/desklive/releases/download/v0.7.0/Desklive-Setup.exe) · [Portable ZIP](https://github.com/maboox/desklive/releases/download/v0.7.0/Desklive-win-x64.zip) · [Browser demo](https://github.com/maboox/desklive/releases/download/v0.7.0/Desklive.html) · [فارسی](https://github.com/maboox/desklive/blob/v0.7.0/README.fa.md)
+[Windows installer](https://github.com/maboox/desklive/releases/download/v0.8.0/Desklive-Setup.exe) · [Portable ZIP](https://github.com/maboox/desklive/releases/download/v0.8.0/Desklive-win-x64.zip) · [Browser demo](https://github.com/maboox/desklive/releases/download/v0.8.0/Desklive.html) · [Screenshots](https://github.com/maboox/desklive/tree/v0.8.0/docs/gallery)
 
-- **City** wraps parks and streets around your desktop. Click near a road to drop a ball and watch traffic stop and restart.
-- **Desk** fits a laptop, notebook, coffee and more around your icons. Select a local photo for the frame. A cropped copy is kept in your settings.
-- **Chess, tic-tac-toe and dots and boxes** now offer three offline difficulty levels. Your existing two-player widgets still work. Change the opponent in Studio under Widgets.
+- **Ink Parade** draws fading sketches. Click to send nearby pens to sleep.
+- **Ball Pit** throws balls into the air and groups icons on white spheres.
+- **Lantern Run** follows a firefly through a maze. Click a destination to guide it past the guards.
+- **Koi Garden** lets you feed the fish with a click.
+- **City** has connected parks, denser streets, pedestrians and dimensional cars and trees. **Desk** groups nearby icons on paper notes. **Chess** has high-contrast pieces.
 
-Exit the previous copy from the tray, run the installer and choose the existing app folder. Setup backs up the old settings once. Windows x64, WebView2 and WebGL 2 are required. The files are unsigned. Check the SHA-256 values in the attached manifest.
+Upgrading from 0.7 or earlier? Exit Desklive from the tray and run Setup in the current folder. It backs up your saved settings once. For future releases choose **Check for updates** in Studio settings or the tray menu. Desklive asks before downloading, verifies size and SHA-256, then closes and opens Setup. Save changes first.
+
+Requires Windows x64, WebView2 and WebGL 2. Binaries are unsigned. Compare manual downloads with the attached SHA256SUMS.txt.
 
 <div dir="rtl" lang="fa">
 
-## دو تصویر زمینهٔ تازه و حریف کامپیوتری برای سه بازی
+## دسک‌لایو ۰٫۸٫۰
 
-[نصب ویندوز](https://github.com/maboox/desklive/releases/download/v0.7.0/Desklive-Setup.exe) · [نسخهٔ قابل حمل](https://github.com/maboox/desklive/releases/download/v0.7.0/Desklive-win-x64.zip) · [دموی مرورگر](https://github.com/maboox/desklive/releases/download/v0.7.0/Desklive.html)
+[نصب ویندوز](https://github.com/maboox/desklive/releases/download/v0.8.0/Desklive-Setup.exe) · [نسخهٔ قابل حمل](https://github.com/maboox/desklive/releases/download/v0.8.0/Desklive-win-x64.zip) · [دموی مرورگر](https://github.com/maboox/desklive/releases/download/v0.8.0/Desklive.html) · [راهنما و تصاویر](https://github.com/maboox/desklive/blob/v0.8.0/README.fa.md)
 
-- **شهر** خیابان و پارک را دور آیکون‌ها می‌سازد. کنار جاده کلیک کنید تا توپی به خیابان بیفتد و ماشین‌ها چند ثانیه پشت آن صف بکشند.
-- **میز کار** لپ‌تاپ، دفترچه، قهوه و وسایل دیگر را دور آیکون‌ها می‌چیند. می‌توانید عکس دلخواهتان را برای قاب انتخاب کنید. نسخهٔ برش‌خورده در تنظیمات محلی می‌ماند.
-- **شطرنج، دوز و نقطه‌بازی** حالا حریف کامپیوتری آفلاین با سه سطح سختی دارند. ویجت‌های دونفرهٔ قبلی حفظ می‌شوند. از بخش Widgets در استودیو حریف را تغییر دهید.
+- **قلم‌ها** طرح می‌کشند و کلمه می‌نویسند. با کلیک چند ثانیه می‌خوابند و رد جوهر کم‌کم محو می‌شود.
+- **استخر توپ** با کلیک به‌هم می‌ریزد و دوباره پر می‌شود. گروه آیکون‌ها روی توپ سفید بزرگ‌تری قرار می‌گیرد.
+- **هزارتوی نور** با کلیک شما به کرم شب‌تاب مسیر می‌دهد تا از دست نگهبان‌ها فرار کند.
+- **حوض ماهی** با کلیک روی آب غذا می‌ریزد و ماهی‌ها دور آن جمع می‌شوند.
+- در **شهر** پارک‌ها پیوسته‌اند و خودروها و درخت‌ها حجم دارند. در **میز کار** آیکون‌های نزدیک یک یادداشت مشترک دارند. مهره‌های **شطرنج** هم با دورخط متضاد خواناتر شده‌اند.
 
-نسخهٔ قبلی را از کنار ساعت ویندوز ببندید و در نصب‌کننده پوشهٔ قبلی برنامه را انتخاب کنید. نصب‌کننده یک‌بار از تنظیمات قدیمی پشتیبان می‌گیرد. ویندوز ۶۴ بیتی، WebView2 و WebGL 2 لازم‌اند. فایل‌ها امضای دیجیتال ندارند. مقدار SHA-256 را با فهرست پیوست مقایسه کنید.
+برای ارتقا از نسخهٔ ۰٫۷ و قبل‌تر، برنامه را از کنار ساعت ویندوز ببندید و نصب‌کننده را در همان پوشه اجرا کنید. نصب‌کننده یک‌بار از تنظیمات قبلی پشتیبان می‌گیرد. از این نسخه به بعد، تغییرات را ذخیره کنید و در تنظیمات یا منوی کنار ساعت گزینهٔ **Check for updates** را بزنید. برنامه با تأیید شما فایل را دریافت می‌کند، اندازه و هش آن را بررسی می‌کند و سپس بسته می‌شود تا نصب‌کننده باز شود.
+
+ویندوز ۶۴ بیتی، WebView2 و WebGL 2 لازم است. فایل‌ها امضای دیجیتال ندارند. برای دانلود دستی هش فایل را با فهرست پیوست مقایسه کنید.
 
 </div>

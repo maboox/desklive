@@ -429,8 +429,9 @@ internal sealed class Wallpaper : Form
                 MessageBox.Show(editor,"You have the latest stable version.","Desklive updates");
                 return;
             }
+            var fileSize=release.Size>0?$" ({release.Size/1048576d:F1} MiB)":"";
             var choice=MessageBox.Show(editor,
-                $"Download and install Desklive {release.Version} ({release.Size/1048576d:F1} MiB)?\n\n"+
+                $"Download and install Desklive {release.Version}{fileSize}?\n\n"+
                 "Desklive will check the GitHub SHA-256 digest and close before opening the unsigned Windows installer. "+
                 "Only applied settings will be kept. Choose No to return and save changes first.",
                 "Desklive updates",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);

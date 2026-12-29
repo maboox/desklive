@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Desklive</h1>
 <p align="center"><strong>Live wallpapers that make room for your desktop icons.</strong><br>
-Windows x64 &nbsp; · &nbsp; Seven scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
+Windows x64 &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
 
 <p align="center"><b>English</b> &nbsp; · &nbsp; <a href="README.fa.md"><b>فارسی &nbsp;←&nbsp; راهنمای کامل و دانلود</b></a></p>
 
@@ -17,19 +17,27 @@ Windows x64 &nbsp; · &nbsp; Seven scenes &nbsp; · &nbsp; Fourteen widgets &nbs
 
 [![An isometric city with crossings, rooftops, pocket parks and a ball stopping traffic](docs/gallery/city.jpg)](docs/gallery/city.jpg)
 
-Move a folder and watch a park grow around it. Click near a crossing to bounce a ball into the street. Cars queue for a few seconds, then pull away. Desklive draws the scene from the positions of your icons and widgets, leaving your files where you put them.
+Group your shortcuts to grow one continuous park. Beyond the grass, look for vans braking at lights, pedestrians at crossings and trees casting shadows between the buildings. Click near a crossing to bounce a ball into the street. Cars queue for a few seconds, then pull away. Desklive draws the scene from the positions of your icons and widgets, leaving your files where you put them.
 
 ## A desk of your own
 
 [![Sunlit desk with a landscape photo, coffee and notebook](docs/gallery/desk.jpg)](docs/gallery/desk.jpg)
 
-Choose **Desk → Framed photo** to put a favorite picture beside your laptop. The phone and watch show local time, and steam drifts over the coffee. Move an icon to see the objects rearrange.
+Choose **Desk → Framed photo** to put a favorite picture beside your laptop. The phone and watch show local time, and steam drifts over the coffee. Nearby icons share a larger paper note. In the demo their names appear in place of folder drawings. On Windows the original icons stay visible and clickable.
+
+## Four new ways to play
+
+| [![Ink Parade](docs/gallery/ink.jpg)](docs/gallery/ink.jpg) | [![Ball Pit](docs/gallery/balls.jpg)](docs/gallery/balls.jpg) |
+| --- | --- |
+| **Ink Parade**<br>Pens sketch words and doodles around your icons. Click to put nearby pens to sleep. Adjust the number of pens and how long the ink lasts. | **Ball Pit**<br>Click to toss a handful of balls into the air. Change their diameter or group your icons on a larger white ball. |
+| [![Lantern Run](docs/gallery/maze.jpg)](docs/gallery/maze.jpg) | [![Koi Garden](docs/gallery/pond.jpg)](docs/gallery/pond.jpg) |
+| **Lantern Run**<br>Guide a firefly through the maze with a click. It dodges sentinels, collects lights and stays outside icon homes. A new round starts after capture. | **Koi Garden**<br>Drop food in clear water and watch koi gather around it. Choose how many fish and water lilies to include. |
 
 ## Take a break
 
 [![Three game widgets on a tide pool desktop](docs/gallery/games.jpg)](docs/gallery/games.jpg)
 
-Play **chess**, **tic-tac-toe** or **dots and boxes** against the computer or a friend at the same screen. Open **Widgets**, pick a game, then choose **Computer** and **Easy**, **Normal** or **Hard**. Select **Apply to desktop** to play. You move first. Undo takes you back to your turn. Switching opponents or difficulty starts a new game.
+The chessboard now has outlined ivory and navy pieces. Play **chess**, **tic-tac-toe** or **dots and boxes** against the computer or a friend at the same screen. Open **Widgets**, pick a game, then choose **Computer** and **Easy**, **Normal** or **Hard**. Select **Apply to desktop** to play. You move first. Undo takes you back to your turn. Switching opponents or difficulty starts a new game.
 
 <details>
 <summary><strong>See the Studio controls</strong></summary>
@@ -59,11 +67,13 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 3. Double-click the tray icon. Choose a scene in **Desklive Studio** and select **Apply to desktop**. Right-click the tray icon to pause or switch to 30 FPS.
 4. **Launch at sign-in** and **Change scene daily** are optional. Turn off sign-in launch before moving a portable installation.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.7 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+**Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
+
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.8 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 
-Open the downloaded **Desklive.html** in a WebGL 2 browser. Drag the sample folders, double-click to add one or select one and press **Delete**. Use **1–7** for scenes, **H** for the controls and sample icons, and **Space** to pause motion. The demo has its own local storage. The source template needs the assets embedded by GitHub Actions for chess, fonts and prayer times.
+Open the downloaded **Desklive.html** in a WebGL 2 browser. Drag the sample folders, double-click to add one or select one and press **Delete**. Use **1–9, 0 and −** for scenes, **H** for the controls and sample icons, and **Space** to pause motion. The demo has its own local storage. The source template needs the assets embedded by GitHub Actions for chess, fonts and prayer times.
 
 <details>
 <summary><strong>Calendar, news and performance</strong></summary>
