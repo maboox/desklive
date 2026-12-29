@@ -210,6 +210,13 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <label>Layout<select id="side"><option>Left coast</option><option>Islands only</option><option>Right coast</option></select></label>
 </div>
 <h2 class="rule">Scene details</h2>
+<div id="inkTools" hidden>
+<label>Draw with the mouse<input id="drawInk" type="checkbox" checked></label>
+<label>Ink color<input id="penColor" type="color" value="#207da0"></label>
+<label>Rainbow strokes<input id="rainbow" type="checkbox"></label>
+<label>Stroke width<input id="penSize" type="range" min="1" max="22" value="5"></label>
+<p>Drag on empty paper to draw. Your lines fade with the other ink. Desktop selection still works.</p>
+</div>
 <div id="sliders"></div>
 <p id="densityHint"></p>
 <button id="resetCounts">Reset this scene</button>
@@ -277,7 +284,8 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <p>Advance through all eleven scenes at local midnight or on the next launch. Keeps your widget positions.</p>
 <h2 id="platform" class="rule">Windows</h2>
 <label>Launch at sign-in<input id="startup" type="checkbox"></label>
-<p id="startupHint">Uses this copy of Desklive for your Windows account. Turn it off before moving the folder.</p>
+<p id="startupHint">Uses this copy of Desklive for your Windows account. If Windows blocked automatic launch, enable Desklive in Startup Apps.</p>
+<button id="startupOptions" hidden>Open Windows Startup Apps</button>
 <h2 class="rule">Desklive 0.9.0</h2>
 <button id="checkUpdate" disabled>Check for updates…</button>
 <p id="updateHint">Available in the Windows app.</p>
@@ -3305,6 +3313,10 @@ function installStudio(){
   setTab('scenes');
   if(!native){el('startup').disabled=true;el('startupHint').textContent='Available in the Windows app.'}
   if(editor){
+    if(!mac){
+      el('startupOptions').hidden=false;
+      el('startupOptions').onclick=()=>native.postMessage({type:'startupOptions'});
+    }
     el('checkUpdate').disabled=false;
     el('checkUpdate').onclick=()=>native.postMessage({type:'update'});
     el('updateHint').textContent='Checks GitHub for a stable release. You choose whether to download and install it. Apply your edits first.';
@@ -3805,6 +3817,7 @@ el('clearPhoto').onclick=()=>{
 };
 function settings(){
   return {type:'settings',index:theme,view:+wide,style:ink?1:0,layout:islands?1:rightBank?2:0,widgets,
+    penColor:el('penColor').value,penSize:+el('penSize').value,rainbow:el('rainbow').checked,drawInk:el('drawInk').checked,
     counts,season,drift,photo:memoryPhoto,daily:el('daily').checked,startup:el('startup').checked,day:dayStamp()};
 }
 function applySettings(data){
@@ -3818,6 +3831,9 @@ function applySettings(data){
     if(prior?.kind===o.kind && prior.minutes===o.minutes && prior.opponent===o.opponent && prior.difficulty===o.difficulty && playState.has(prior))playState.set(o,playState.get(prior));
   }
   el('daily').checked=data.daily===true;el('startup').checked=!!native&&data.startup===true;
+  el('penColor').value=/^#[0-9a-f]{6}$/i.test(data.penColor||'')?data.penColor:'#207da0';
+  el('penSize').value=number(data.penSize,1,22,5);
+  el('rainbow').checked=data.rainbow===true;el('drawInk').checked=data.drawInk!==false;
   const next=densities(data.counts);
   const changingScene=JSON.stringify(next)!==JSON.stringify(counts)||theme!==data.index||wide!==(data.view===1)||ink!==(data.style===1);
   season=['sakura','maple'].includes(data.season)?data.season:'plumeria';
@@ -3834,7 +3850,7 @@ function syncControls(){
   el('camera').selectedIndex=+wide;gl.uniform1i(uniform('wide'),+wide);
   el('finish').selectedIndex=+ink;
   el('icons').classList.toggle('paper',theme===6);
-  el('photoControls').hidden=theme!==6;
+  el('photoControls').hidden=theme!==6;el('inkTools').hidden=theme!==7;
   el('beachControls').hidden=theme!==0;
   el('botany').hidden=wide;el('season').value=season;el('drift').value=drift;
   gl.uniform1i(mode,theme);gl.uniform1i(uniform('ink'),+ink);
@@ -4168,6 +4184,33 @@ for(const key of fields){
   };
   if(['shape','zoom','pad'].includes(key))n.onchange=refresh;
 }
+function inkSample(x,y,begin=false){
+  if(theme!==7||paused||!el('drawInk').checked)return;
+  scene.trace(x,y,begin,el('penColor').value,+el('penSize').value,el('rainbow').checked);
+}
+function interact(){
+  let pointerId=null,origin,dragged;
+  stage.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('.folder,.widget'))return;
+    origin=pointer(e);
+    if(theme!==7||!el('drawInk').checked){disturb(scene,...origin,elapsed);return}
+    pointerId=e.pointerId;dragged=false;stage.setPointerCapture(pointerId);
+    inkSample(...origin,true);
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(e.pointerId!==pointerId)return;
+    const [x,y]=pointer(e);
+    if(!dragged&&Math.hypot(x-origin[0],y-origin[1])<4)return;
+    dragged=true;inkSample(x,y);
+  });
+  stage.addEventListener('pointerup',e=>{
+    if(e.pointerId!==pointerId)return;
+    if(!dragged)disturb(scene,...origin,elapsed);else inkSample(...pointer(e));
+    pointerId=null;
+  });
+  stage.addEventListener('lostpointercapture',()=>{pointerId=null});
+}
+if(editor||!native)interact();
 if(native){
   native.addEventListener('message',e=>{
     const v=e.data;
@@ -4177,6 +4220,10 @@ if(native){
     if(v.type==='fonts')installFonts(v.names);
     if(v.type==='headlines')acceptFeed(v.url,v.items,v.source,v.error);
     if(v.type==='tap'&&!editor)desktopTap(v);
+    if(v.type==='ink'&&!editor){
+      if(v.begin)inkSample(v.sx*W,v.sy*1000,true);
+      inkSample(v.x*W,v.y*1000);
+    }
     if(v.type==='settings')applySettings(v);
     if(v.type==='theme')choose(v.index);
     if(v.type==='layout'){
@@ -4188,9 +4235,6 @@ if(native){
       rate=v.fps;paused=v.paused;play();
     }
     if(v.type==='ripple')disturb(scene,v.x*W,v.y*1000,elapsed);
-  });
-  if(editor)stage.addEventListener('pointerdown',e=>{
-    if(!e.target.closest('.widget'))disturb(scene,...pointer(e),elapsed);
   });
   if(editor){panel.hidden=false;el('save').textContent='Apply to desktop'}
 }else{
@@ -4211,10 +4255,6 @@ if(native){
     syncControls();showFolders();refresh();preset.blur();
   };
   picker.onchange=()=>{choose(picker.selectedIndex);picker.blur()};
-  stage.addEventListener('pointerdown',e=>{
-    if(e.target.closest('.folder,.widget'))return;
-    disturb(scene,...pointer(e),elapsed);
-  });
   stage.addEventListener('dblclick',e=>{
     if(hide||!panel.hidden||e.target.closest('.folder,.widget')||items.length>=120)return;
     const s=Math.min(islands?48:68,W*.075),[x,y]=pointer(e);

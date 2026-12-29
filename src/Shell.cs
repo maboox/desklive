@@ -35,6 +35,24 @@ internal static class Shell
 
     private static nint Child(nint parent, string cls) => parent == 0 ? 0 : FindWindowEx(parent, 0, cls, null);
 
+    internal static Desktop WaitForDesktop(int timeout, bool login)
+    {
+        var until=Environment.TickCount64+timeout;
+        var last=default(Desktop);
+        do
+        {
+            if(FindWindow("Progman",null)!=0)
+            {
+                var current=Locate();
+                if(current.Background!=0 && current.List!=0 && (!login || current==last))
+                    return current;
+                last=current;
+            }
+            System.Threading.Thread.Sleep(400);
+        }while(Environment.TickCount64<until);
+        return last;
+    }
+
     internal static Desktop Locate()
     {
         nint root = FindWindow("Progman", null);

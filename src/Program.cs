@@ -19,14 +19,20 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (!File.Exists(Page)) return 2;
-        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() ? 0 : 3;
+        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() ? 0 : 3;
         if (Array.Exists(args, x => x == "--verify-latest")) return Updates.VerifyLatest().GetAwaiter().GetResult();
         ApplicationConfiguration.Initialize();
         string? installer;
         using (var mutex = new Mutex(true, @"Local\Desklive.Cayo", out bool first))
         {
             if (!first) return 0;
-            using var wall = new Wallpaper(Array.Exists(args, x => x == "--preview"));
+            bool preview=Array.Exists(args,x=>x=="--preview");
+            // Explorer may not yet own the icon list when the login item runs.
+            // Wait before constructing the full-screen form so it never flashes
+            // over the user's applications during sign-in.
+            bool login=Array.Exists(args,x=>x=="--startup");
+            var desktop=preview ? default : Shell.WaitForDesktop(login ? 75_000 : 9_000,login);
+            using var wall = new Wallpaper(preview,desktop);
             Application.Run(wall);
             installer=wall.PendingUpdate;
             mutex.ReleaseMutex();
@@ -57,11 +63,11 @@ internal sealed class Wallpaper : Form
     private readonly Timer timer = new() { Interval = 16 };
     private readonly ToolStripMenuItem pause = new("Pause") { CheckOnClick = true };
     private readonly ToolStripMenuItem eco = new("Limit to 30 FPS") { CheckOnClick = true };
-    private readonly Rectangle screen = Screen.PrimaryScreen!.Bounds;
+    private Rectangle screen = Screen.PrimaryScreen!.Bounds;
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
     private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
-        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="")
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true)
     {
         public string type => "settings";
         public bool Valid() => view is 0 or 1 && index is >= 0 and <= 10 && (counts==null || counts.Length<=12) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
@@ -79,12 +85,15 @@ internal sealed class Wallpaper : Form
     private Form? editor;
     private CoreWebView2? editorCore;
     private bool preview, ready, blocked, scanning, pressed, stopping;
-    private long nextScan;
+    private long nextScan, nextAttach;
+    private Point? inkStart;
+    private Point lastInk;
+    private bool inStroke;
     private string? lastLayout;
 
-    internal Wallpaper(bool preview)
+    internal Wallpaper(bool preview, Shell.Desktop initial)
     {
-        this.preview = preview;
+        this.preview = preview;desktop=initial;
         Text = "Desklive · Beach";
         BackColor = Color.FromArgb(0,132,161);
         AutoScaleMode = AutoScaleMode.None;
@@ -152,7 +161,6 @@ internal sealed class Wallpaper : Form
         {
             if (!preview)
             {
-                desktop = Shell.Locate();
                 if (!Shell.Attach(Handle, desktop, screen))
                 {
                     preview = true;
@@ -233,21 +241,34 @@ internal sealed class Wallpaper : Form
     }
 
     private const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
+    private static string LaunchCommand => "\""+Application.ExecutablePath+"\" --startup";
+    private static bool Matches(string? raw)
+    {
+        if (raw is null) return false;
+        string cmd=raw.Trim();
+        if (cmd.EndsWith(" --startup",StringComparison.OrdinalIgnoreCase))
+            cmd=cmd[..^10].TrimEnd();
+        return string.Equals(cmd.Trim('"'),Application.ExecutablePath,StringComparison.OrdinalIgnoreCase);
+    }
+    internal static bool CheckStartup() => Matches(LaunchCommand) && Matches("\""+Application.ExecutablePath+"\"")
+        && !Matches(LaunchCommand+" --preview") && !Matches("wrong.exe");
+    private static string? AtLoginCommand()
+    {
+        using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey);
+        return key?.GetValue("Desklive") as string;
+    }
     private static bool AtSignIn()
     {
-        try
-        {
-            using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue("Desklive") is string cmd && cmd.Length>0;
-        }
+        try { return Matches(AtLoginCommand()); }
         catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException) { return false; }
     }
-
-    private static void SetSignIn(bool enable)
+    private static void SetSignIn(string? cmd)
     {
         using var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey,true);
-        if (enable) key.SetValue("Desklive","\""+Application.ExecutablePath+"\"");
+        if (cmd!=null) key.SetValue("Desklive",cmd);
         else key.DeleteValue("Desklive",false);
+        if (!string.Equals(key.GetValue("Desklive") as string,cmd,StringComparison.Ordinal))
+            throw new IOException("Windows did not save the sign-in entry.");
     }
 
     private static int Today => DateOnly.FromDateTime(DateTime.Now).DayNumber;
@@ -307,15 +328,17 @@ internal sealed class Wallpaper : Form
     {
         if (!value.Valid()) return false;
         value=value with {day=Today};
-        bool changed=false;
+        bool changed=false;string? oldCommand=null;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
             File.WriteAllText(settingsFile+".tmp",JsonSerializer.Serialize(value));
-            if (value.startup!=settings.startup)
+            if (!automatic && (value.startup || value.startup!=settings.startup))
             {
-                SetSignIn(value.startup);
+                oldCommand=AtLoginCommand();
+                if (value.startup && LaunchCommand.Length>260) throw new IOException("The path is too long for Windows sign-in. Install Desklive in a shorter path.");
                 changed=true;
+                SetSignIn(value.startup ? LaunchCommand : null);
             }
             File.Move(settingsFile+".tmp",settingsFile,true);
         }
@@ -323,7 +346,7 @@ internal sealed class Wallpaper : Form
         {
             if(changed)
             {
-                try { SetSignIn(settings.startup); }
+                try { SetSignIn(oldCommand); }
                 catch (Exception rollback) when (rollback is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
             }
             if (automatic) { settings=value;ApplySettings();return false; }
@@ -386,6 +409,10 @@ internal sealed class Wallpaper : Form
                         break;
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
+                    case "startupOptions":
+                        try { Process.Start(new ProcessStartInfo("ms-settings:startupapps"){UseShellExecute=true}); }
+                        catch (System.ComponentModel.Win32Exception) { MessageBox.Show(dialog,"Open Windows Settings → Apps → Startup."); }
+                        break;
                     case "update":
                         _=CheckForUpdates();break;
                     case "settings":
@@ -466,7 +493,19 @@ internal sealed class Wallpaper : Form
             long now=Environment.TickCount64;
             if(!blocked && screen.Contains(point) && hit)
             {
-                if(down&&!pressed){dragOrigin=point;pointerDownAt=now;}
+                if(down&&!pressed){
+                    dragOrigin=point;pointerDownAt=now;
+                    inkStart=settings.index==7 && settings.drawInk && !pause.Checked ? point : null;
+                    inStroke=false;lastInk=point;
+                }
+                if(inkStart is Point origin && point!=lastInk && settings.index==7 && settings.drawInk &&
+                    (inStroke || Math.Abs(origin.X-point.X)>4 || Math.Abs(origin.Y-point.Y)>4))
+                {
+                    Send(JsonSerializer.Serialize(new {type="ink",begin=!inStroke,
+                        sx=(origin.X-screen.Left)/(double)screen.Width,sy=(origin.Y-screen.Top)/(double)screen.Height,
+                        x=(point.X-screen.Left)/(double)screen.Width,y=(point.Y-screen.Top)/(double)screen.Height}));
+                    lastInk=point;inStroke=true;
+                }
                 if(dragOrigin is Point start)
                 {
                     if(Math.Abs(point.X-start.X)>4 || Math.Abs(point.Y-start.Y)>4)dragOrigin=null;
@@ -480,13 +519,18 @@ internal sealed class Wallpaper : Form
             }
             else dragOrigin=null;
             if(!down)dragOrigin=null;
+            if(!hit||!down||blocked||!screen.Contains(point))inkStart=null;
             pressed=down;
             if (now < nextScan) return;
             nextScan=now+620;
             if (editor==null && settings.daily && settings.day!=Today) Save(Advance(settings),true);
             if (!Shell.IsWindow(desktop.Background) || !Shell.IsWindow(desktop.List) || Screen.PrimaryScreen?.Bounds != screen)
             {
-                Close();return;
+                if (now<nextAttach || scanning) return;
+                nextAttach=now+2000;
+                var newer=Shell.Locate();
+                if (Screen.PrimaryScreen is not { } primary || !Shell.Attach(Handle,newer,primary.Bounds))return;
+                screen=primary.Bounds;desktop=newer;lastLayout=null;
             }
             bool covered=Shell.Covered(screen,Handle);
             if (blocked != covered) { blocked=covered;State(); }

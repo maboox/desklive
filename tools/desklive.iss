@@ -35,6 +35,13 @@ Name: "{autoprograms}\Desklive"; Filename: "{app}\Desklive.exe"
 Filename: "{app}\Desklive.exe"; Description: "Launch Desklive"; Flags: postinstall nowait skipifsilent
 
 [Code]
+function CommandPath(Command: String): String;
+begin
+  if CompareText(Copy(Command,Length(Command)-9,10),' --startup')=0 then
+    Delete(Command,Length(Command)-9,10);
+  Result := RemoveQuotes(Command);
+end;
+
 function ChooseFolder(Param: String): String;
 var
   Command, Folder: String;
@@ -42,7 +49,7 @@ begin
   Result := ExpandConstant('{localappdata}\Programs\Desklive');
   if RegQueryStringValue(HKCU,'Software\Microsoft\Windows\CurrentVersion\Run','Desklive',Command) then
   begin
-    Folder := ExtractFileDir(RemoveQuotes(Command));
+    Folder := ExtractFileDir(CommandPath(Command));
     if FileExists(AddBackslash(Folder)+'Desklive.exe') and FileExists(AddBackslash(Folder)+'Beach\index.html') then
       Result := Folder;
   end;
@@ -87,12 +94,25 @@ begin
       Result := 'Could not back up your saved layout. Close Desklive and retry.';
 end;
 
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Command, Target: String;
+begin
+  if CurStep=ssPostInstall then
+  begin
+    Target := ExpandConstant('{app}\Desklive.exe');
+    if RegQueryStringValue(HKCU,'Software\Microsoft\Windows\CurrentVersion\Run','Desklive',Command) then
+      if CompareText(CommandPath(Command),Target)=0 then
+        RegWriteStringValue(HKCU,'Software\Microsoft\Windows\CurrentVersion\Run','Desklive','"'+Target+'" --startup');
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Command: String;
 begin
   if CurUninstallStep=usUninstall then
     if RegQueryStringValue(HKCU,'Software\Microsoft\Windows\CurrentVersion\Run','Desklive',Command) then
-      if CompareText(RemoveQuotes(Command),ExpandConstant('{app}\Desklive.exe'))=0 then
+      if CompareText(CommandPath(Command),ExpandConstant('{app}\Desklive.exe'))=0 then
         RegDeleteValue(HKCU,'Software\Microsoft\Windows\CurrentVersion\Run','Desklive');
 end;
