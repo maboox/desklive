@@ -4,6 +4,8 @@ const file='src/Beach/index.html';
 let html=fs.readFileSync(file,'utf8');
 if(!html.includes('<!-- offline-assets -->'))throw Error('Use a clean checkout');
 html=html.replace('<script src="playgrounds.js"></script>',()=>'<script>'+fs.readFileSync('src/Beach/playgrounds.js','utf8')+'</script>');
+html=html.replace('const posters={};',()=> 'const posters='+JSON.stringify(require('./previews.cjs')())+';');
+if(html.includes('const posters={};')||!html.includes('data:image/jpeg;base64,/9j/'))throw Error('Missing Studio artwork');
 const packages=new Set(['chess.js','adhan']);
 const css=[];
 for(const [id,title,subset,weights] of [

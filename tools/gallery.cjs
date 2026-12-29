@@ -17,14 +17,16 @@ const fs=require('node:fs');
       await page.screenshot({path:'gallery/'+name+'.jpg',type:'jpeg',quality:90});
       if(errors.length)throw Error(errors.join('\n'));
     };
-    for(const [name,index] of [['city',5],['desk',6],['ink',7],['balls',8],['maze',9],['pond',10],['games',0]]){
+    for(const [name,index] of [['city',5],['ink',7],['balls',8],['maze',9],['pond',10]]){
       await page.evaluate(({index,name})=>{
         items=cornerLayout(W);
         if(index>=5)items=[{x:18,y:24,w:65,h:74},...Array.from({length:6},(_,j)=>({x:W-260+(j%3)*86,y:23+Math.floor(j/3)*86,w:70,h:76}))];
-        if(name==='games')items=[];
-        const games=['xo','dots','chess'].map((kind,i)=>({kind,x:.2+.3*i,y:.48,skin:['classic','glen','astral'][i],zoom:132,opponent:'bot',difficulty:['easy','normal','hard'][i]}));
-        const sample=name==='games'?games:name==='beach'?[{kind:'time',x:.54,y:.43,skin:'glass',zoom:145}]:[];
-        applySettings({index,layout:1,view:+(name==='islands'),widgets:sample});
+
+        applySettings({index,layout:1,view:0,widgets:[]});
+        if(index===8||index===10){
+          items.push({x:W*.285,y:429,w:67,h:76},{x:W*.285+79,y:429,w:67,h:76});
+          layout(true);
+        }
         showFolders();elapsed=6;
         if(index===5){
           disturb(scene,W*.512,450,elapsed);
@@ -40,21 +42,17 @@ const fs=require('node:fs');
             elapsed+=40/30;
           }
         }
-        if(name==='games'){
-          playState.get(widgets[0]).moves=[0,4,8,2];
-          playState.get(widgets[1]).moves=[0,4,20,21,1,5,22,7,9,13,31];
-          const chess=playState.get(widgets[2]).board;
-          for(const move of ['e4','e5','Nf3','Nc6','Bc4','Bc5'])chess.move(move);
-          renderWidgets();
-        }
         draw(0);
       },{index,name});
       await take(name);
     }
-    await page.evaluate(()=>{
-      openEditor();document.querySelector('[data-tab=tools]').click();active=2;inspect();
-      el('gamesHelp').scrollIntoView({block:'center'});draw(0);
-    });
-    await take('studio');
+    const posters=require('./previews.cjs')('gallery');
+    await page.evaluate(async images=>{
+      for(const img of document.querySelectorAll('#gallery img'))img.src=images[img.dataset.key];
+      openEditor();document.querySelector('[data-tab=scenes]').click();
+      await Promise.all([...document.querySelectorAll('#gallery img')].map(img=>img.decode()));
+      el('scroll').scrollTop=0;draw(0);
+    },posters);
+    await take('scenes');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
