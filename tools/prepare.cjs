@@ -3,6 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const file='src/Beach/index.html';
 let html=fs.readFileSync(file,'utf8');
 if(!html.includes('<!-- offline-assets -->'))throw Error('Use a clean checkout');
+html=html.replace('<script src="playgrounds.js"></script>',()=>'<script>'+fs.readFileSync('src/Beach/playgrounds.js','utf8')+'</script>');
 const packages=new Set(['chess.js','adhan']);
 const css=[];
 for(const [id,title,subset,weights] of [

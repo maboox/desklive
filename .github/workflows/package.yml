@@ -54,7 +54,7 @@ jobs:
           $before = (Get-FileHash $scene).Hash
           $run = Start-Process .\Desklive-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /LOG=upgrade.log" -Wait -PassThru
           if ($run.ExitCode -ne 0) { Get-Content upgrade.log -Tail 25; throw 'Install failed' }
-          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.7.bak").Hash -ne $before) { throw 'Settings lost' }
+          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.8.bak").Hash -ne $before) { throw 'Settings lost' }
           if (!(Test-Path "$dir\untouched.txt") -or (Get-FileHash "$dir\Beach\index.html").Hash -ne (Get-FileHash portable\Beach\index.html).Hash) { throw 'Upgrade failed' }
           if ((Start-Process "$dir\Desklive.exe" -ArgumentList '--check' -Wait -PassThru).ExitCode -ne 0) { throw 'Upgrade smoke check failed' }
       - name: Publish the checked binaries with their digest manifest
@@ -76,7 +76,7 @@ jobs:
             (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $f
           }
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
-          gh release create $tag @files SHA256SUMS.txt --target "$env:GITHUB_SHA" --latest --title "Desklive $version · City, Desk & offline games" --notes-file docs/RELEASE.md
+          gh release create $tag @files SHA256SUMS.txt --target "$env:GITHUB_SHA" --latest --title "Desklive $version · Ink, koi, the ball pit and Lantern Run" --notes-file docs/RELEASE.md
           if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
           $manifest = gh release view $tag --json assets,isDraft,isPrerelease,tagName,url | ConvertFrom-Json
           if ($manifest.isDraft -or $manifest.isPrerelease -or $manifest.assets.Count -ne 4) { throw 'Incomplete release' }

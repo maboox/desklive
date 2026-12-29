@@ -17,10 +17,10 @@ const fs=require('node:fs');
       await page.screenshot({path:'gallery/'+name+'.jpg',type:'jpeg',quality:90});
       if(errors.length)throw Error(errors.join('\n'));
     };
-    for(const [name,index] of [['city',5],['desk',6],['beach',0],['forest',3],['map',4],['ocean',2],['meadow',1],['islands',0],['games',0]]){
+    for(const [name,index] of [['city',5],['desk',6],['ink',7],['balls',8],['maze',9],['pond',10],['games',0]]){
       await page.evaluate(({index,name})=>{
         items=cornerLayout(W);
-        if(['city','desk'].includes(name))items=[{x:18,y:24,w:65,h:74},...Array.from({length:3},(_,j)=>({x:W-260+j*86,y:23,w:70,h:76}))];
+        if(index>=5)items=[{x:18,y:24,w:65,h:74},...Array.from({length:6},(_,j)=>({x:W-260+(j%3)*86,y:23+Math.floor(j/3)*86,w:70,h:76}))];
         if(name==='games')items=[];
         const games=['xo','dots','chess'].map((kind,i)=>({kind,x:.2+.3*i,y:.48,skin:['classic','glen','astral'][i],zoom:132,opponent:'bot',difficulty:['easy','normal','hard'][i]}));
         const sample=name==='games'?games:name==='beach'?[{kind:'time',x:.54,y:.43,skin:'glass',zoom:145}]:[];
@@ -30,6 +30,15 @@ const fs=require('node:fs');
           disturb(scene,W*.512,450,elapsed);
           for(let i=0;i<132;i++)tick(scene,1/60,elapsed+i/60);
           elapsed+=2.2;
+        }
+        if(index>=7){
+          for(let i=0;i<80;i++)tick(scene,1/30,elapsed+i/30);
+          elapsed+=80/30;
+          if(index===10){
+            disturb(scene,W*.54,H*.55,elapsed);
+            for(let i=0;i<40;i++)tick(scene,1/30,elapsed+i/30);
+            elapsed+=40/30;
+          }
         }
         if(name==='games'){
           playState.get(widgets[0]).moves=[0,4,8,2];

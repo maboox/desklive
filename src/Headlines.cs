@@ -69,7 +69,7 @@ internal static class Headlines
                 uri.Scheme!=Uri.UriSchemeHttps || uri.UserInfo.Length!=0 || uri.IsLoopback)
                 throw new UriFormatException();
             using var request=new HttpRequestMessage(HttpMethod.Get,uri);
-            request.Headers.UserAgent.ParseAdd("Desklive/0.7");
+            request.Headers.UserAgent.ParseAdd("Desklive/0.8");
             using var response=await Client.SendAsync(request);
             response.EnsureSuccessStatusCode();
             using var data=await response.Content.ReadAsStreamAsync();
