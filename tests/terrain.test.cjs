@@ -353,3 +353,60 @@ test('collecting a crystal grants a short shield that expires',()=>{
   for(let i=0;i<180;i++)s.advance(1/60);
   assert.equal(s.charge,0);
 });
+
+test('unfed koi travel across the pond over multiple destinations',()=>{
+  play.select(10);
+  for(const w of [1200,1600]){
+    const s=play.koiGarden(context,w,iconGroup),pad=s.pads[0];
+    assert.equal(s.koi.length,12);
+    for(let n=0;n<6;n++){
+      const path=s.koi.map(b=>({x:b.x,y:b.y,travel:0}));
+      for(let j=0;j<600;j++){
+        s.advance(1/30,20*n+j/30);
+        s.koi.forEach((b,k)=>{
+          const a=path[k];
+          a.travel=Math.max(a.travel,Math.hypot(b.x-a.x,b.y-a.y));
+          assert.ok(Math.hypot((b.x-pad.x)/pad.A,(b.y-pad.y)/pad.B)>1);
+        });
+      }
+      assert.ok(path.every(a=>a.travel>245));
+    }
+  }
+});
+
+test('moving an icon shrinks the old ball, grows the next and displaces nearby springs',()=>{
+  play.select(8);
+  const scene=play.ballPit(context,1500,iconGroup,()=>({getContext:()=>context}),1);
+  const old=scene.white[0],R=old.R,bed=scene.balls;
+  scene.rehome([{x:1060,y:410,w:80,h:80}]);
+  const cur=scene.white[1];
+  assert.equal(cur.R,0);
+  for(let n=0;n<32;n++)scene.advance(1/60);
+  assert.ok(old.R<R&&old.R>0&&cur.R>0&&cur.R<cur.dest);
+  assert.ok(cur.alpha>.4&&cur.alpha<.7&&old.alpha<.6);
+  assert.ok(cur.contacts.some(b=>Math.hypot(b.x-b.ox,b.y-b.oy)>2));
+  scene.rehome([{x:1090,y:435,w:74,h:80}]);
+  for(let j=0;j<270;j++)scene.advance(1/60);
+  assert.equal(scene.white.length,1);assert.equal(scene.white[0].X,1127);
+  assert.equal(scene.balls,bed);
+  assert.ok(scene.balls.every(b=>b.x===b.X&&b.y===b.Y));
+  scene.rehome([]);
+  for(let j=0;j<240;j++)scene.advance(1/60);
+  assert.ok(!scene.white.length&&bed.every(b=>b.x===b.ox&&b.y===b.oy));
+});
+
+test('manual ink respects icons, fades, and cycles hues independently of the pens',()=>{
+  play.select(7);
+  const s=play.inkParade(context,1500,iconGroup);
+  const draw=(x,y,start=false,rainbow=false)=>s.trace(x,y,start,'#e91c32',7,rainbow);
+  draw(70,450,true);draw(190,450);
+  draw(650,450);draw(676,450);
+  draw(360,450,true);draw(560,480);
+  const lines=()=>s.paths.filter(q=>q.manual);
+  assert.equal(lines().length,2);
+  assert.equal(lines()[0].color,'#e91c32');assert.equal(lines()[0].weight,7);
+  draw(50,150,true,true);for(let n=1;n<9;n++)draw(50+22*n,150,false,true);
+  assert.ok(new Set(lines().map(q=>q.color)).size>5);
+  for(let n=0;n<110;n++)s.advance(.1);
+  assert.equal(lines().length,0);
+});

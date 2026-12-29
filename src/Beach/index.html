@@ -2614,6 +2614,18 @@ function cityLayer(c,width,icons,canvas,scale){
     const e=choices[i].e;
     world.cars.push({e,s:32+r()*(e.len-68),speed:26+r()*22,v:20,style:i%7});
   }
+  world.sprites=new Map();
+  world.carSprite=(car,angle)=>{
+    const key=car.style*16+Math.round(angle*2/Math.PI)*2+(car.v<4?1:0);
+    if(!world.sprites.has(key)){
+      const tex=canvas(144,126),b=tex.getContext('2d');
+      b.scale(3,3);b.translate(24,25);
+      b.lineCap='round';b.lineJoin='round';
+      carBody(b,car,0,0,angle,true);
+      world.sprites.set(key,tex);
+    }
+    return world.sprites.get(key);
+  };
   return world;
 }
 function dropBall(city,x,y){
@@ -2642,6 +2654,14 @@ function carPose(car){
   return [mix(x,X,U,u),mix(y,Y,V,v),Math.atan2(slope(y,Y,V,v),slope(x,X,U,u))];
 }
 function traffic(city,dt,t){
+  // Index by directed lane. Vehicles only need the traffic on their own
+  // lane and the one they are about to enter.
+  const lanes=city.lanes??=new Map();
+  for(const lane of lanes.values())lane.length=0;
+  for(const car of city.cars){
+    if(!lanes.has(car.e))lanes.set(car.e,[]);
+    lanes.get(car.e).push(car);
+  }
   for(const ball of city.balls)ball.age+=dt;
   city.balls=city.balls.filter(o=>o.age<6.4);
   for(const car of city.cars){
@@ -2651,10 +2671,11 @@ function traffic(city,dt,t){
       car.next=available[Math.floor(city.random()*available.length)]||e.rev;
     }
     let gap=Infinity;
-    for(const other of city.cars){
+    for(const other of lanes.get(e)){
       if(other.e===e&&other.s>s)gap=Math.min(gap,other.s-s-26);
-      if(other.e===car.next)gap=Math.min(gap,e.len-s+other.s-26);
     }
+    const ahead=lanes.get(car.next);
+    if(ahead)for(const other of ahead)if(other.e===car.next)gap=Math.min(gap,e.len-s+other.s-26);
     const signal=((t+e.b.offset)%10<5)!==!!e.dx;
     if(e.b.out.length>=3&&signal&&s<=e.len-30)gap=Math.min(gap,e.len-39-s);
     for(const o of city.balls){
@@ -2668,19 +2689,23 @@ function traffic(city,dt,t){
     const goal=Math.min(car.speed,Math.max(0,gap*1.8));
     car.v+=clamp(goal-car.v,-dt*104,dt*29);
     car.s+=Math.min(car.v*dt,Math.max(0,gap));
-    if(car.s>=e.len+23){car.e=car.next;car.s-=e.len;car.next=null}
+    if(car.s>=e.len+23){
+      car.e=car.next;car.s-=e.len;car.next=null;
+      if(!lanes.has(car.e))lanes.set(car.e,[]);
+      lanes.get(car.e).push(car);
+    }
   }
 }
 // Project the axles, windows and roof at their actual heights. Visible
 // faces switch as a vehicle rounds a corner, without flipping a flat sprite.
-function carBody(c,car,x,y,a){
+function carBody(c,car,x,y,a,sprite=false){
   const co=Math.cos(a),si=Math.sin(a),U=.82*(co-si),V=.54*(co+si),Q=-.82*(si+co),R=.54*(co-si);
   const pt=(u,v,z)=>[U*u+Q*v,V*u+R*v-z];
   const face=(col,...vs)=>polygon(c,col,...vs.flatMap(v=>pt(...v)));
   const line=(col,d,p,q)=>stroke(c,col,d,...pt(...p),...pt(...q));
   const color=['#ffc535','#ffffe9','#ff6547','#3cc6d8','#ffac48','#a3b2ec','#5990b3'][car.style];
   const k=R>0?1:-1,f=V>0?1:-1,L=car.style===6?13:11,van=car.style===1||car.style===6;
-  c.save();upright(c,x,y);
+  c.save();if(!sprite)upright(c,x,y);
   face('#18203961',[-L,-6,-2],[L,-6,-2],[L,6,-3],[-L,6,-3]);
   face(color,[-L,-5.7,6],[L,-5.7,6],[L,5.7,6],[-L,5.7,6]);
   const side=[[-L,k*5.7,1],[L,k*5.7,1],[L,k*5.7,6],[-L,k*5.7,6]];
@@ -2705,7 +2730,8 @@ function carBody(c,car,x,y,a){
 }
 function drive(c,city,t){
   c.save();city.view.transform(c);
-  for(const n of city.nodes)if(n.out.length>=3)for(const k of [-1,1]){
+  const visible=(x,y,k=40)=>Math.abs(x-y)*.82<city.width*.5+k&&Math.abs(x+y-city.view.L)*.54<500+k;
+  for(const n of city.nodes)if(n.out.length>=3&&visible(n.x,n.y,70))for(const k of [-1,1]){
     c.save();upright(c,n.x+24*k,n.y+24*k);
     const go=((t+n.offset)%10<5)===(k===1);
     oval(c,0,-18,1.9,1.9,go?'#503634':'#ff5341');oval(c,0,-12,1.9,1.9,go?'#6dff97':'#223741');c.restore();
@@ -2713,6 +2739,7 @@ function drive(c,city,t){
   for(let i=0;i<city.roads.length;i+=3){
     const e=city.roads[i],u=(t*11+i*17)%(2*(e.len-74)),s=37+Math.min(u,2*(e.len-74)-u);
     const x=e.a.x+s*e.dx-e.dy*26,y=e.a.y+s*e.dy+e.dx*26;
+    if(!visible(x,y))continue;
     c.save();upright(c,x,y);
     haze(c,3,2,6,4,'#18273da0');
     const step=Math.sin(t*7+i)*1.7;
@@ -2720,7 +2747,14 @@ function drive(c,city,t){
     oval(c,0,-5,2.4,3.3,['#ffb428','#db4030','#fff2c2','#245889'][i%4]);
     oval(c,0,-8.6,2,2.2,'#432c2e');c.restore();
   }
-  for(const car of city.cars)carBody(c,car,...carPose(car));
+  for(const car of city.cars){
+    const [x,y,a]=carPose(car);
+    if(!visible(x,y))continue;
+    if(car.s>=car.e.len-23)carBody(c,car,x,y,a);
+    else{
+      c.save();upright(c,x,y);c.drawImage(city.carSprite(car,a),-24,-25,48,42);c.restore();
+    }
+  }
   c.restore();
   c.drawImage(city.skyline,0,0,city.width,1000);
   c.save();city.view.transform(c);
@@ -2965,12 +2999,15 @@ function deskLife(c,scene,w,t){
     c.restore();
   }
 }
-function scenery(width,f,icons,canvas,scale){
+function scenery(width,f,icons,canvas,scale,prior){
+  if(theme===10&&prior?.theme===10){
+    return Object.assign(koiGarden(null,width,icons,canvas,scale,prior),{layer:prior.layer});
+  }
   const layer=canvas(Math.round(width*scale),Math.round(1000*scale));
   const c=layer.getContext('2d');c.scale(scale,scale);
   const r=seed(45678),sites=[],trees=[];
   const clear=(x,y,pad)=>icons.every(o=>x<o.x-pad||x>o.x+o.w+pad||y<o.y-pad||y>o.y+o.h+pad);
-  if(theme>=7)return {layer,...[inkParade,ballPit,lanternRun,koiGarden][theme-7](c,width,icons,canvas,scale)};
+  if(theme>=7)return Object.assign([inkParade,ballPit,lanternRun,koiGarden][theme-7](c,width,icons,canvas,scale),{layer});
   if(theme===5)return {layer,...cityLayer(c,width,icons,canvas,scale)};
   if(theme===6)return {layer,...deskLayer(c,width,icons)};
   if(theme===3)return {layer,...woodland(c,width,f,canvas,clear)};
@@ -3069,7 +3106,11 @@ shader(gl.VERTEX_SHADER,'vert');shader(gl.FRAGMENT_SHADER,'frag');
 gl.linkProgram(program);
 if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);
-const uniform=name=>gl.getUniformLocation(program,name);
+const locations=new Map();
+const uniform=name=>{
+  if(!locations.has(name))locations.set(name,gl.getUniformLocation(program,name));
+  return locations.get(name);
+};
 const mode=uniform('mode'),picker=el('picker');
 function choose(index){
   if(!Number.isInteger(index)||index<0||index>=11||index===theme)return;
@@ -3103,6 +3144,26 @@ function updateSurface(){
   if(scene.gusts.length)gl.uniform3fv(uniform('gusts[0]'),scene.gusts.flatMap(o=>[o.x,o.y,o.t]));
 }
 let W,scale,items=[],positions=[],scene,previous,target,origin,shown,blend=1;
+let underlay=null,fadeFrame=null;
+// Preserve the visible artwork once, including moving actors, even if a
+// second icon moves midway through a dissolve. WebGL terrain morphs below.
+function beginDissolve(enabled){
+  const old=fadeFrame;
+  if(enabled){
+    const copy=makeCanvas(art.width,art.height),g=copy.getContext('2d');
+    if(underlay)g.drawImage(underlay,0,0);
+    g.globalAlpha=art.style.opacity===''?1:Number(art.style.opacity);
+    g.drawImage(art,0,0);
+    if(old){
+      g.globalAlpha=Number(old.style.opacity);g.drawImage(old,0,0);
+    }
+    art.after(copy);copy.style.opacity='1';fadeFrame=copy;
+  }else fadeFrame=null;
+  old?.remove();art.style.opacity='';
+}
+function endDissolve(){
+  if(fadeFrame){fadeFrame.remove();fadeFrame=null;art.style.opacity=''}
+}
 let elapsed=0,raf=0,last=0,paused=false,rate=60,ready=false,hide=false;
 let budget=3200000,slow=0;
 function makeCanvas(w,h){
@@ -3119,16 +3180,31 @@ function upload(){
 }
 function layout(reset=false){
   const anchors=items.concat(widgets.map(bounds));
-  target=coastalField(W,anchors,islands);
-  previous=reset?null:scene;
   const before=scene;
+  reset=reset||!before||before.theme!==theme;
+  if(!reset&&theme===8){
+    scene.rehome(anchors);return;
+  }
+  beginDissolve(!reset&&theme!==0);
+  target=coastalField(W,anchors,islands);
+  previous=!reset&&theme===0?scene:null;
   if(before&&(theme===10)!==(before.theme===10))resizeSea();
-  scene=scenery(W,target,anchors,makeCanvas,scale);
+  scene=scenery(W,target,anchors,makeCanvas,scale,reset?null:before);
+  // Static backgrounds belong to the compositor, not the per-frame painter.
+  underlay?.remove();underlay=null;
+  if(theme>=5&&theme<=9){
+    underlay=scene.layer;art.before(underlay);
+  }
+  if(theme===7&&!reset){
+    for(const line of before.paths)if(line.manual&&line.pts.every(([x,y])=>!scene.fields.some(o=>blocksPoint(o,x,y,18))))scene.paths.push(line);
+  }
   equip(scene,W,target,reset?null:before);
   if(theme===10){
-    gl.activeTexture(gl.TEXTURE3);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scene.layer);
-    gl.activeTexture(gl.TEXTURE0);
+    if(scene.layer!==before?.layer){
+      gl.activeTexture(gl.TEXTURE3);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,scene.layer);
+      gl.activeTexture(gl.TEXTURE0);
+    }
     fishMesh??=createShoal(gl,makeCanvas);
     scene.mesh=fishMesh;gl.useProgram(program);
   }else if(fishMesh){
@@ -3169,17 +3245,27 @@ function resize(){
   draw(0);
 }
 function draw(dt){
+  if(theme===8&&dt>0&&scene.active<=0&&blend===1)return;
   elapsed+=dt;
   if(blend<1){
     blend=Math.min(1,blend+dt/1.26);
     const k=blend*blend*(3-2*blend);
-    for(let i=0;i<shown.length;i++)shown[i]=origin[i]*(1-k)+target.data[i]*k;
-    upload();
-    if(blend===1){previous=null;origin=null}
+    if(!underlay){
+      for(let i=0;i<shown.length;i++)shown[i]=origin[i]*(1-k)+target.data[i]*k;
+      upload();
+    }
+    if(fadeFrame){
+      fadeFrame.style.opacity=String(1-k);
+      if(!underlay)art.style.opacity=String(k);
+    }
+    if(blend===1){previous=null;origin=null;endDissolve()}
   }
-  tick(scene,dt,elapsed);updateSurface();
-  gl.uniform1f(uniform('grassDensity'),amount('grass')/195);gl.uniform1f(clock,elapsed);gl.drawArrays(gl.TRIANGLES,0,3);
-  drawSky(W,elapsed,ocean.width,ocean.height);
+  tick(scene,dt,elapsed);
+  if(!underlay||dt===0){
+    updateSurface();
+    gl.uniform1f(uniform('grassDensity'),amount('grass')/195);gl.uniform1f(clock,elapsed);gl.drawArrays(gl.TRIANGLES,0,3);
+    drawSky(W,elapsed,ocean.width,ocean.height);
+  }
   ctx.clearRect(0,0,W+1,1001);
   if(scene.mesh){
     scene.mesh.draw(scene.koi,W,elapsed);
@@ -3192,14 +3278,14 @@ function draw(dt){
     ctx.globalAlpha=1;
     // Keep moving wildlife and the boat in one pass during terrain changes.
     paint(ctx,scene,W,target,elapsed,false,k,previous);
-  }else paint(ctx,scene,W,target,elapsed);
+  }else paint(ctx,scene,W,target,elapsed,!underlay);
 }
 function frame(now){
   raf=requestAnimationFrame(frame);
   if(last && now-last<1000/rate-1.1)return;
   const ms=last?now-last:0;last=now;
   if(ms>1000/rate*1.52 && ms<200)slow++;else slow=Math.max(0,slow-1);
-  if(theme!==10&&slow>=70 && budget>1100000){
+  if(theme<5&&slow>=70 && budget>1100000){
     budget=Math.max(1100000,budget*.72);resizeSea();slow=0;
   }
   draw(Math.min(.075,ms*.001));

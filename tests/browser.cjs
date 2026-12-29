@@ -200,6 +200,27 @@ const assert = require('node:assert/strict');
     assert.ok(await page.evaluate(()=>settings().photo.startsWith('data:image/jpeg;base64,')&&scene.photo&&scene.laptop));
     await page.evaluate(()=>done(false));
     assert.ok(await page.evaluate(()=>!memoryPhoto&&theme===5));
+    // Exercise live ink input and repeated icon changes in the real renderer.
+    await page.evaluate(()=>{paused=false;stop();items=[];widgets=[];renderWidgets();showFolders();choose(7);el('penColor').value='#6f3751';el('penSize').value='11'});
+    await page.mouse.move(350,260);await page.mouse.down();await page.mouse.move(495,310,{steps:10});await page.mouse.up();
+    assert.ok(await page.evaluate(()=>scene.paths.some(l=>l.manual&&l.color==='#6f3751'&&l.weight===11)));
+    assert.ok(await page.evaluate(()=>{
+      items=[{x:440,y:250,w:74,h:76}];
+      for(const id of [5,7,8,9,10]){
+        choose(id);layout(true);draw(0);
+        const before=scene;
+        items[0].x+=72;layout(false);draw(.04);
+        if(id===8){
+          if(before!==scene||scene.white.length!==2||!scene.active)return false;
+        }else{
+          if(!fadeFrame||blend===1)return false;
+          if(id===10&&before.layer!==scene.layer)return false;
+        }
+        draw(.52);draw(.73);
+        if(blend!==1||fadeFrame||gl.getError())return false;
+      }
+      return true;
+    }));
     // Stand in for the Windows host to exercise normalized layout and pause messages.
     await page.addInitScript(()=>{
       window.chrome ??= {};
@@ -262,6 +283,18 @@ const assert = require('node:assert/strict');
     assert.ok(await page.isDisabled('#checkUpdate'));
     await page.click('#save');
     assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.season==="sakura" && notice.drift==="maple" && notice.widgets[0].persian && notice.daily && notice.startup));
+    // The Mac host sends messages through WKWebView without Chrome APIs.
+    await page.addInitScript(()=>{
+      window.deskliveOptions='desktop=1';
+      window.webkit={messageHandlers:{desklive:{postMessage:m=>window.macNotice=m}}};
+    });
+    await page.goto(url);
+    await page.waitForFunction(()=>window.macNotice?.type==='ready');
+    assert.ok(await page.evaluate(()=>{
+      deskliveReceive({type:'settings',index:7,layout:1,widgets:[],penSize:6,penColor:'#087e59'});
+      deskliveReceive({type:'ink',begin:true,sx:.32,sy:.2,x:.4,y:.32});
+      return mac&&scene.paths.some(q=>q.manual&&q.weight===6&&q.color==='#087e59');
+    }));
     assert.deepEqual(errors,[]);
   } finally {await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});
