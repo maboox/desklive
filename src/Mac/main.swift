@@ -5,6 +5,7 @@ import ServiceManagement
 typealias Message = [String:Any]
 
 final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
+    private let testing=CommandLine.arguments.contains("--test-wallpaper")
     private var item: NSStatusItem!
     private var wall: NSWindow!
     private var canvas: WKWebView!
@@ -141,6 +142,24 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         let editing=web===inspector
         switch kind {
         case "ready":
+            if testing {
+                let script = """
+                window.deskliveReceive({type:'settings',index:10,layout:1,widgets:[]});
+                window.deskliveReceive({type:'layout',icons:[[.21,.13,.06,.08]]});
+                draw(.05);
+                return scene.koi.length > 0 && scene.pads.length === 1 && gl.getError() === 0;
+                """
+                web.callAsyncJavaScript(script,arguments:[:],in:nil,in:.page){ result in
+                    switch result {
+                    case .success(let value):
+                        guard (value as? Bool)==true else {print("Mac scene failed");exit(4)}
+                        print("Verified WKWebView desktop, koi mesh, and synthetic icon layout")
+                        exit(0)
+                    case .failure(let err):print(err.localizedDescription);exit(5)
+                    }
+                }
+                return
+            }
             settings["startup"]=SMAppService.mainApp.status == .enabled
             if editing {send(web,["type":"fonts","names":NSFontManager.shared.availableFontFamilies.sorted()])}
             send(web,settings)
@@ -161,7 +180,14 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         case "update" where editing: releases()
         case "feed":
             send(web,["type":"headlines","url":data["url"] as? String ?? "","items":[],"error":"RSS is unavailable in the Mac preview."])
-        case "error": notice(data["message"] as? String ?? "Could not render the scene.")
+        case "error":
+            let reason=data["message"] as? String ?? "Could not render the scene."
+            if testing {
+                print("Mac rendering check: "+reason)
+                if reason.hasPrefix("Desklive needs WebGL 2.") {exit(77)}
+                exit(6)
+            }
+            notice(reason)
         default: break
         }
     }
@@ -178,7 +204,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         studio?.makeKeyAndOrderFront(nil)
     }
     func windowWillClose(_ notification:Notification) {
-        if notification.object as? NSWindow === studio {
+        if let window=notification.object as? NSWindow,window === studio {
             inspector?.configuration.userContentController.removeScriptMessageHandler(forName:"desklive")
             inspector=nil;studio=nil
         }
@@ -192,6 +218,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if !paused { readIcons() }
     }
     func applicationDidChangeScreenParameters(_ notification:Notification) {
+        guard !testing else {return}
         if let screen=NSScreen.screens.first {wall?.setFrame(screen.frame,display:true);readIcons()}
     }
     // A Finder desktop gesture must start outside all ordinary windows.
@@ -224,7 +251,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         }
     }
     func applicationDidFinishLaunching(_ notification:Notification) {
-        if let data=try? Data(contentsOf:profile), let cfg=try? JSONSerialization.jsonObject(with:data) as? Message { settings=cfg }
+        if !testing,let data=try? Data(contentsOf:profile), let cfg=try? JSONSerialization.jsonObject(with:data) as? Message { settings=cfg }
         item=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         item.button?.image=NSImage(systemSymbolName:"water.waves",accessibilityDescription:"Desklive")
         if item.button?.image==nil {item.button?.title="D"}
@@ -234,7 +261,13 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         wall.collectionBehavior=[.canJoinAllSpaces,.stationary,.ignoresCycle]
         wall.ignoresMouseEvents=true;wall.hasShadow=false;wall.isReleasedWhenClosed=false
         canvas=makeView(wall,editing:false)
-        wall.orderBack(nil)
+        if testing {
+            wall.level = .normal
+            wall.orderFrontRegardless()
+            DispatchQueue.main.asyncAfter(deadline:.now()+60){print("WebKit startup timed out");exit(7)}
+            return
+        }
+        wall.orderFrontRegardless()
         monitor=NSEvent.addGlobalMonitorForEvents(matching:[.leftMouseDown,.leftMouseDragged,.leftMouseUp]){[weak self] e in self?.pointer(e)}
         Timer.scheduledTimer(withTimeInterval:3.0,repeats:true){[weak self] _ in self?.tick()}
         tick()

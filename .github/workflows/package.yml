@@ -1,4 +1,4 @@
-name: Windows package
+name: Desktop packages
 on:
   workflow_call:
     inputs:
@@ -6,7 +6,41 @@ on:
         type: boolean
         default: false
 jobs:
+  macos:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    outputs:
+      digest: ${{ steps.draft.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare offline wallpaper engine
+        run: |
+          npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" jpeg-js@0.4.4 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
+          node tools/prepare.cjs
+      - name: Compile and verify both Mac architectures
+        run: bash tools/macos.sh
+
+      - name: Stage the verified universal application for the paired release
+        id: draft
+        if: inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' src/Mac/Info.plist)
+          tag="v$version"
+          test "$(git log -1 --pretty=%s | cut -d' ' -f1-2)" = "Release $tag"
+          file=Desklive-macOS-universal.zip
+          echo "digest=$(shasum -a 256 "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          gh release create "$tag" "$file" --draft --target "$GITHUB_SHA" --title "Desklive $version · Windows and macOS" --notes-file docs/RELEASE.md
+
   windows:
+    needs: macos
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -69,6 +103,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          MAC_DIGEST: ${{ needs.macos.outputs.digest }}
         run: |
           $project = [xml](Get-Content -Raw src/Desklive.csproj)
           $version = $project.Project.PropertyGroup.Version
@@ -82,14 +117,23 @@ jobs:
           $lines = foreach ($f in $files) {
             (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $f
           }
+          $mac = 'Desklive-macOS-universal.zip'
+          if ($env:MAC_DIGEST -notmatch '^[a-f0-9]{64}$') { throw 'Missing macOS checksum' }
+          $lines += $env:MAC_DIGEST + '  ' + $mac
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
-          gh release create $tag @files SHA256SUMS.txt --target "$env:GITHUB_SHA" --latest --title "Desklive $version · Living water, brushwork and a new scene gallery" --notes-file docs/RELEASE.md
-          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
+          $draft = gh release view $tag --json assets,isDraft,targetCommitish | ConvertFrom-Json
+          if (!$draft.isDraft -or $draft.targetCommitish -ne $env:GITHUB_SHA -or $draft.assets.Count -ne 1 -or $draft.assets[0].name -ne $mac) { throw 'Wrong staged release' }
+          gh release download $tag --pattern $mac
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $mac -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:MAC_DIGEST) { throw 'Mac download mismatch' }
+          gh release upload $tag @files SHA256SUMS.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
           $manifest = gh release view $tag --json assets,isDraft,isPrerelease,tagName,url | ConvertFrom-Json
-          if ($manifest.isDraft -or $manifest.isPrerelease -or $manifest.assets.Count -ne 4) { throw 'Incomplete release' }
+          if (!$manifest.isDraft -or $manifest.isPrerelease -or $manifest.assets.Count -ne 5) { throw 'Incomplete release' }
           foreach ($asset in $manifest.assets) {
             if ($asset.size -ne (Get-Item $asset.name).Length) { throw 'Release size mismatch' }
             if ($asset.digest -and $asset.digest -ne ('sha256:' + (Get-FileHash $asset.name -Algorithm SHA256).Hash.ToLowerInvariant())) { throw 'Release digest mismatch' }
             Write-Output "$($asset.name) $($asset.size) bytes"
           }
-          Write-Output $manifest.url
+          gh release edit $tag --draft=false --latest --target "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+          gh release view $tag --json url --jq .url

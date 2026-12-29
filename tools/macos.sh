@@ -19,8 +19,17 @@ for cpu in arm64 x86_64; do
 done
 bin="$app/MacOS/Desklive"
 lipo -create Desklive-arm64 Desklive-x86_64 -output "$bin"
-lipo -verify_arch x86_64 arm64 "$bin"
+lipo "$bin" -verify_arch x86_64 arm64
+lipo -info "$bin"
 codesign --force --sign - Desklive.app
 codesign --verify --strict --verbose Desklive.app
 "$bin" --check
+"$bin" --test-wallpaper || {
+  result=$?
+  if [ "$result" = 77 ]; then
+    echo "::warning::This Mac runner has no WebGL 2 renderer. WebKit loaded, but GPU checks are limited to Chromium."
+  else
+    exit "$result"
+  fi
+}
 ditto -c -k --sequesterRsrc --keepParent Desklive.app Desklive-macOS-universal.zip

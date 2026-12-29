@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Desklive</h1>
 <p align="center"><strong>Live wallpapers that make room for your desktop icons.</strong><br>
-Windows x64 &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
+Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
 
 <p align="center"><b>English</b> &nbsp; · &nbsp; <a href="README.fa.md"><b>فارسی &nbsp;←&nbsp; راهنمای کامل و دانلود</b></a></p>
 
@@ -12,6 +12,8 @@ Windows x64 &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fourteen widgets &nb
   <a href="https://github.com/maboox/desklive/releases/latest/download/Desklive-win-x64.zip"><img src="docs/assets/zip.svg" alt="Download portable ZIP"></a>
   <a href="https://github.com/maboox/desklive/releases/latest/download/Desklive.html"><img src="docs/assets/demo.svg" alt="Download the browser demo"></a>
 </p>
+
+<p align="center"><a href="https://github.com/maboox/desklive/releases/latest/download/Desklive-macOS-universal.zip"><strong>Download for Mac · Apple Silicon &amp; Intel</strong></a></p>
 
 <p align="center"><a href="https://github.com/maboox/desklive/releases/latest">Release notes</a> &nbsp; · &nbsp; <a href="https://github.com/maboox/desklive/releases/latest/download/SHA256SUMS.txt">SHA-256</a> &nbsp; · &nbsp; <a href="SECURITY.md">Privacy &amp; security</a> &nbsp; · &nbsp; <a href="https://github.com/maboox/desklive/actions">Builds</a></p>
 
@@ -35,9 +37,9 @@ Choose **Desk → Framed photo** to put a favorite picture beside your laptop. T
 
 | [![Ink Parade](docs/gallery/ink.jpg)](docs/gallery/ink.jpg) | [![Ball Pit](docs/gallery/balls.jpg)](docs/gallery/balls.jpg) |
 | --- | --- |
-| **Ink Parade**<br>Watch brushes change pressure and pens turn as they write. Two tools can share a drawing. Click to put nearby pens to sleep. | **Ball Pit**<br>Click to toss a handful of balls into the air. Watch the large white spheres rock on impact while the icons stay put. |
+| **Ink Parade**<br>Drag the mouse on empty paper to draw. Pick an ink color, switch on rainbow strokes or change the width. Click a nearby pen to make it nap. | **Ball Pit**<br>Click to toss a handful of balls into the air. Move a folder to watch its white ball shrink. Other balls slide aside to make room at the destination. |
 | [![Lantern Run](docs/gallery/maze.jpg)](docs/gallery/maze.jpg) | [![Koi Garden](docs/gallery/pond.jpg)](docs/gallery/pond.jpg) |
-| **Lantern Run**<br>Guide a firefly through the maze with a click. Collect the pink crystals for a short shield that slows the sentinels. A new round starts after capture. | **Koi Garden**<br>Drop food into the water and follow ripples under the lilies. Your icons float on porcelain dishes. Choose how many fish and water lilies to include. |
+| **Lantern Run**<br>Guide a firefly through the maze with a click. Collect the pink crystals for a short shield that slows the sentinels. A new round starts after capture. | **Koi Garden**<br>Koi explore the stone banks on their own. Click the water to feed them among the veined lily pads. Choose how many fish and water lilies to include. |
 
 ## Take a break
 
@@ -66,16 +68,22 @@ Add up to twelve widgets. Drag each one or snap it into place with the alignment
 
 All images are captured from Desklive in a clean browser with sample shortcuts. Select one to see it full size.
 
-## Install or upgrade
+## Mac preview
+
+1. Download the [universal Mac ZIP](https://github.com/maboox/desklive/releases/latest/download/Desklive-macOS-universal.zip), unzip it and move **Desklive.app** to Applications. Use macOS 13 or later with WebGL 2 on your primary display. The app has an ad hoc signature and lacks Apple notarization. macOS may block it.
+2. Open Studio from the wave icon in the menu bar. Choose a scene and apply it. Use **Follow Finder icons** if you want the wallpaper to adapt to files. This is optional and asks for Automation access to Finder. The app uses positions and estimates the space each icon needs.
+3. This preview uses manual updates through **Releases**. RSS is currently unavailable. Desktop clicks and drawing are handled when Finder is active. Login items may require approval in System Settings.
+
+## Install or upgrade on Windows
 
 1. Use **Windows x64** with Explorer, [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and WebGL 2. Desklive uses the primary display.
 2. Exit a running copy from the notification area. Run **Desklive-Setup.exe**. To upgrade a portable copy in place, select its existing folder containing **Desklive.exe**. For a fresh portable installation, extract the entire ZIP into its own folder.
 3. Double-click the tray icon. Choose a scene in **Desklive Studio** and select **Apply to desktop**. Right-click the tray icon to pause or switch to 30 FPS.
-4. **Launch at sign-in** and **Change scene daily** are optional. Turn off sign-in launch before moving a portable installation.
+4. To launch at login, enable **Settings → Launch at sign-in** and apply. If Windows has disabled Desklive, use **Open Windows Startup Apps** to check its status. Turn off sign-in launch before moving a portable installation.
 
 **Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.9 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.10 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 

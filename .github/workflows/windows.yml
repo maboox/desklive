@@ -1,4 +1,4 @@
-name: Desklive Windows
+name: Desklive desktop
 on:
   push:
     branches: [main, master]
@@ -14,27 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Prepare offline wallpaper engine
-        run: |
-          npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" jpeg-js@0.4.4 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
-          node tools/prepare.cjs
-      - name: Compile and verify both Mac architectures
-        run: bash tools/macos.sh
-
   beach:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -62,41 +41,9 @@ jobs:
     uses: ./.github/workflows/privacy.yml
 
   release:
-    needs: [beach, mac, release-check]
+    needs: [beach, release-check]
     permissions:
       contents: write
     uses: ./.github/workflows/package.yml
     with:
       publish: true
-
-  gallery:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Capture gallery')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.56.1 jpeg-js@0.4.4 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
-      - run: node tools/prepare.cjs
-      - run: npx playwright install --with-deps chromium
-      - run: node tools/gallery.cjs
-      - name: Save only the six synthetic desktop screenshots
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p docs/gallery
-          for name in city ink balls maze pond scenes; do
-            test "$(file -b --mime-type gallery/$name.jpg)" = image/jpeg
-            cp "gallery/$name.jpg" "docs/gallery/$name.jpg"
-            git add -- "docs/gallery/$name.jpg"
-          done
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Save the new Studio gallery with sample folders'
-          gh auth setup-git
-          git push origin HEAD:refs/heads/main
