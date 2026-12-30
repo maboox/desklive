@@ -67,14 +67,14 @@ internal sealed class Wallpaper : Form
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
     private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
-        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true)
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true, JsonElement? world=null)
     {
         public string type => "settings";
-        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 10 && (counts==null || counts.Length<=12) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
+        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 13 && (counts==null || counts.Length<=15) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
             widgets is { Length: <= 12 } && Array.TrueForAll(widgets,w => w.ValueKind == JsonValueKind.Object);
     }
     private Settings settings = new(0,0,2,[]);
-    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map","City","Desk","Ink Parade","Ball Pit","Lantern Run","Koi Garden"];
+    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map","City","Desk","Ink Parade","Ball Pit","Lantern Run","Koi Garden","Miniature Railway","Rainy Window","Zen Garden"];
     private readonly ToolStripMenuItem themeMenu = new("Theme");
     private readonly ToolStripMenuItem viewMenu = new("Beach view");
     private readonly ToolStripMenuItem styleMenu = new("Beach water");
@@ -177,7 +177,7 @@ internal sealed class Wallpaper : Form
             else tray.Visible = true;
             Controls.Add(web);
             var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","WebView2");
-            var env = await CoreWebView2Environment.CreateAsync(null,folder);
+            var env = await CoreWebView2Environment.CreateAsync(null,folder, new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
             if (stopping) return;
             await web.EnsureCoreWebView2Async(env);
             if (stopping) return;
@@ -275,8 +275,8 @@ internal sealed class Wallpaper : Form
     private static Settings Advance(Settings value)
     {
         int now=Today;
-        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%11 : 0;
-        return value with { day=now, index=(value.index+n)%11 };
+        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%14 : 0;
+        return value with { day=now, index=(value.index+n)%14 };
     }
 
     private readonly System.Collections.Generic.Dictionary<string,Headlines.Packet> articles=new();
@@ -409,6 +409,12 @@ internal sealed class Wallpaper : Form
                         break;
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
+                    case "workshop":
+                        var path=root.TryGetProperty("share",out var share) && share.ValueKind==JsonValueKind.True
+                            ? "/new?template=workshop.yml" : "?q=is%3Aissue%20in%3Atitle%20Workshop";
+                        try { Process.Start(new ProcessStartInfo("https://github.com/maboox/desklive/issues"+path){UseShellExecute=true}); }
+                        catch (System.ComponentModel.Win32Exception) { MessageBox.Show(dialog,"Could not open GitHub in your browser."); }
+                        break;
                     case "startupOptions":
                         try { Process.Start(new ProcessStartInfo("ms-settings:startupapps"){UseShellExecute=true}); }
                         catch (System.ComponentModel.Win32Exception) { MessageBox.Show(dialog,"Open Windows Settings → Apps → Startup."); }
@@ -495,10 +501,10 @@ internal sealed class Wallpaper : Form
             {
                 if(down&&!pressed){
                     dragOrigin=point;pointerDownAt=now;
-                    inkStart=settings.index==7 && settings.drawInk && !pause.Checked ? point : null;
+                    inkStart=(settings.index is 12 or 13 || settings.index==7 && settings.drawInk) && !pause.Checked ? point : null;
                     inStroke=false;lastInk=point;
                 }
-                if(inkStart is Point origin && point!=lastInk && settings.index==7 && settings.drawInk &&
+                if(inkStart is Point origin && point!=lastInk && (settings.index is 12 or 13 || settings.index==7 && settings.drawInk) &&
                     (inStroke || Math.Abs(origin.X-point.X)>4 || Math.Abs(origin.Y-point.Y)>4))
                 {
                     Send(JsonSerializer.Serialize(new {type="ink",begin=!inStroke,

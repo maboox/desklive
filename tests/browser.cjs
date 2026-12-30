@@ -98,7 +98,7 @@ const assert = require('node:assert/strict');
     assert.ok(await page.evaluate(async()=>{
       const images=[...document.querySelectorAll('#gallery img')];
       await Promise.all(images.map(n=>n.decode()));
-      return images.length===12&&images.every(n=>n.src.startsWith('data:image/jpeg;')&&n.naturalWidth===320)
+      return images.length===15&&images.every(n=>n.src.startsWith('data:image/jpeg;')&&n.naturalWidth===320)
         &&document.querySelectorAll('#gallery [aria-pressed=true]').length===1;
     }));
     await page.selectOption('#themePick',{index:0});
@@ -240,6 +240,26 @@ const assert = require('node:assert/strict');
       }
       return true;
     }));
+    await page.evaluate(()=>{openEditor();choose(11);setTab('air')});
+    await page.check('#cat');await page.check('#evolve');
+    await page.selectOption('#lighting','sunset');await page.selectOption('#efficiency','eco');
+    assert.ok(await page.evaluate(()=>{
+      if(!settings().world.growRail||settings().world.light!=='sunset'||limitRate()!==24)return false;
+      const code=lookCode(),point=scene.rail.at(scene.distance+280);
+      if(!readLook(code).pet||!disturb(scene,point.x,point.y,elapsed))return false;
+      const orig=scene.distance;
+      for(let j=0;j<380;j++)tick(scene,1/30,j/30);
+      if(scene.signal||scene.distance===orig)return false;
+      for(const sceneId of [12,13]){
+        choose(sceneId);inkSample(320,400,true);inkSample(420,420);disturb(scene,630,550,elapsed);draw(.03);
+        if(sceneId===12?!scene.marks.length:!scene.lines.length||!scene.circles.length)return false;
+      }
+      previewLook(readLook(code));
+      if(theme!==11||!world.growRail||!world.pet)return false;
+      choose(0);draw(.03);
+      if(!scene.cat||!scene.cat.lane.safe(scene.cat.x,scene.cat.y))return false;
+      done(false);return !world.pet;
+    }),'Life controls, safe workshop previews, gestures and cancel');
     // Stand in for the Windows host to exercise normalized layout and pause messages.
     await page.addInitScript(()=>{
       window.chrome ??= {};
@@ -325,11 +345,11 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(()=>window.macNotice?.type==='ready');
     assert.ok(await page.evaluate(()=>{
       if(!mac||gl)return false;
-      for(let index=0;index<=10;index++){
+      for(let index=0;index<=13;index++){
         choose(index);draw(.03);
         if(!underlay&&!ctx.getImageData(art.width>>1,art.height>>1,1,1).data[3])return false;
       }
-      return scene.koi.length>0;
+      choose(10);return scene.koi.length>0;
     }),'Mac fallback failed');
     await page.goto(url+'?lost');
     await page.waitForFunction(()=>window.macNotice?.type==='ready');

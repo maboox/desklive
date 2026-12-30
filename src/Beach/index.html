@@ -169,11 +169,20 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 .page .largeNumber{font-size:2em;font-variant-numeric:tabular-nums;text-align:center}
 .page .action{padding:.4em;flex:1}
 .widget .page .split button{padding:.43em .6em}
+#tint,#sunlit{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1.65s ease}
+#sunlit{background:linear-gradient(145deg,#8fe8ff,#ffeabc)}
+#curated{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#curated button{font-size:12px;color:#c9eee7;padding:7px 9px;border-radius:20px}
+#panel #shareCode{min-height:65px;font:12px ui-monospace,monospace;overflow-wrap:anywhere;user-select:text}
+#air h2{color:#92efd1}#panel #fpsReport,#panel #shareNote{color:#a1e9d8}
+#air .row{margin-top:8px}#air .row button{font-size:12px}
+#air .stripe{padding:9px 14px;border:1px solid #abead821;border-radius:14px;background:linear-gradient(130deg,#23505263,#2d3e5533)}
+#panel #air .stripe p{margin:4px 0 8px}#air hr{height:1px;border:0;background:var(--line);margin:18px 0}
 </style>
 <!-- offline-assets -->
-<main id="stage"><canvas id="ocean"></canvas><canvas id="art"></canvas><canvas id="sky" hidden></canvas><div id="icons"></div><div id="widgets"></div></main>
+<main id="stage"><canvas id="ocean"></canvas><canvas id="art"></canvas><canvas id="sky" hidden></canvas><div id="sunlit"></div><div id="tint"></div><div id="icons"></div><div id="widgets"></div></main>
 <div id="dock" hidden>
-<select aria-label="Wallpaper" id="picker"><option>1 · Beach</option><option>2 · Meadow</option><option>3 · Ocean</option><option>4 · Forest</option><option>5 · Old Map</option><option>6 · City</option><option>7 · Desk</option><option>8 · Ink Parade</option><option>9 · Ball Pit</option><option>0 · Lantern Run</option><option>− · Koi Garden</option></select>
+<select aria-label="Wallpaper" id="picker"><option>1 · Beach</option><option>2 · Meadow</option><option>3 · Ocean</option><option>4 · Forest</option><option>5 · Old Map</option><option>6 · City</option><option>7 · Desk</option><option>8 · Ink Parade</option><option>9 · Ball Pit</option><option>0 · Lantern Run</option><option>− · Koi Garden</option><option>Miniature Railway</option><option>Rainy Window</option><option>Zen Garden</option></select>
 <select aria-label="Sample layout" id="layoutMode"><option>Left coast</option><option>Islands</option><option>Right coast</option></select>
 <button class="primary" id="openPanel">Widgets &amp; style</button>
 </div>
@@ -190,12 +199,12 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <path d="M24 96 Q46 107 71 94 T102 92 Q99 108 78 109 H48 Q29 109 24 96Z" fill="#1493ab"/>
 <path d="M27 27 Q34 24 41 31 Q47 23 55 25 Q47 29 41 39 Q35 31 27 27Z" fill="#f3fffb"/>
 </svg>Desklive<small>Studio &nbsp; 0.11.1</small></h1></header>
-<nav><button data-tab="scenes">Scenes</button><button data-tab="tools">Widgets</button><button data-tab="prefs">Settings</button></nav>
+<nav><button data-tab="scenes">Scenes</button><button data-tab="tools">Widgets</button><button data-tab="air">Life</button><button data-tab="prefs">Settings</button></nav>
 <div id="scroll">
 <section id="scenes">
 <h2>Wallpaper</h2>
 <div id="gallery"></div>
-<label>Scene<select id="themePick"><option>Beach</option><option>Meadow</option><option>Ocean</option><option>Forest</option><option>Old Map</option><option>City</option><option>Desk</option><option>Ink Parade</option><option>Ball Pit</option><option>Lantern Run</option><option>Koi Garden</option></select></label>
+<label>Scene<select id="themePick"><option>Beach</option><option>Meadow</option><option>Ocean</option><option>Forest</option><option>Old Map</option><option>City</option><option>Desk</option><option>Ink Parade</option><option>Ball Pit</option><option>Lantern Run</option><option>Koi Garden</option><option>Miniature Railway</option><option>Rainy Window</option><option>Zen Garden</option></select></label>
 <div id="photoControls" hidden>
 <label>Framed photo<input style="max-width:60%" id="photoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <p id="photoInfo">Choose a JPG, PNG or WebP up to 10 MB. A square copy is saved in local settings and backups.</p>
@@ -278,10 +287,34 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <div class="row"><button id="copyWidget">Duplicate</button><button id="remove">Remove</button></div>
 </div>
 </section>
+<section id="air" hidden>
+<h2>Light &amp; atmosphere</h2>
+<div class="stripe">
+<label>Lighting<select id="lighting"><option value="original">Original</option><option value="auto">Local day &amp; night</option><option value="day">Day</option><option value="sunset">Golden hour</option><option value="night">Night</option></select></label>
+<label>Companion cat<input type="checkbox" id="cat"></label>
+<p id="petRole"></p>
+<label>Sound · <span id="mixLabel">Off</span><input id="mix" type="range" min="0" max="100" step="1"></label>
+<p id="soundName"></p>
+</div>
+<div id="growth" hidden><label>Live desktop evolution<input type="checkbox" id="evolve"></label>
+<p id="growthStage"></p><button id="sprout">Restart growth</button></div>
+<hr><h2>Resources</h2>
+<label>Frame rate<select id="efficiency"><option value="adaptive">Adaptive</option><option value="full">Up to 60 FPS</option><option value="eco">Eco · 24 FPS</option></select></label>
+<p id="fpsReport">Measuring preview…</p>
+<p>Adaptive follows the display’s pace and recovers when load falls. The tray limit still applies.</p>
+<hr><h2>Community Workshop</h2>
+<p>Try a Studio look, or paste a DL1 code shared by someone else. Changes stay in preview until you apply.</p>
+<div id="curated"></div>
+<textarea id="shareCode" aria-label="Workshop code" placeholder="DL1…" spellcheck="false" maxlength="1800"></textarea>
+<div class="row"><button id="useCode">Preview code</button><button id="makeCode">Copy my look</button></div>
+<p id="shareNote" role="status">Only scene style, density, lighting and cat are shared. Your notes, feeds, photo and icons stay private.</p>
+<div class="row"><button id="browseLooks">Browse GitHub ↗</button><button id="sendLook">New post ↗</button></div>
+<p>Posting is public. Review and submit on GitHub.</p>
+</section>
 <section id="prefs" hidden>
 <h2>Wallpaper schedule</h2>
 <label>Change scene daily<input id="daily" type="checkbox"></label>
-<p>Advance through all eleven scenes at local midnight or on the next launch. Keeps your widget positions.</p>
+<p>Advance through all fourteen scenes at local midnight or on the next launch. Keeps your widget positions.</p>
 <h2 id="platform" class="rule">Windows</h2>
 <label>Launch at sign-in<input id="startup" type="checkbox"></label>
 <p id="startupHint">Uses this copy of Desklive for your Windows account. If Windows blocked automatic launch, enable Desklive in Startup Apps.</p>
@@ -303,6 +336,9 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 let theme=0,ink=false,rightBank=false,wide=false;
 const TAU=Math.PI*2, clamp=(x,lo=0,hi=1)=>Math.max(lo,Math.min(x,hi));
 const controls={
+  speed:['Cruising speed',45,190],wagons:['Carriages',1,6],cabins:['Chalets',0,24],
+  rain:['Running droplets',4,105],dew:['Beads on glass',5,95],
+  ridges:['Rake spacing',7,18],maples:['Maple branches',0,3],
   pens:['Moving pens',1,22],linger:['Ink lifetime (s)',2,16],diameter:['Ball diameter',42,105],hunters:['Pursuers',1,6],koi:['Koi',2,26],lotus:['Water lilies',0,24],
   cars:['Cars',0,320],parks:['Trees in icon parks',0,48],steam:['Coffee steam',0,100],
   flowers:['Flowers',0,160],trees:['Tree groups',0,24],clouds:['Drifting clouds',0,12],
@@ -313,7 +349,8 @@ const controls={
 const defaults=[
   {flowers:12,petals:46,fish:9,crabs:3,branches:2,rocks:75},{trees:10,flowers:63,grass:195,leaves:85,clouds:4},
   {clouds:4,boats:1,birds:6,whales:2},{pines:81,leaves:65,lights:39,floor:78,tracks:6},
-  {peaks:64,towns:15,woods:35,boats:3},{boats:2,trees:19,birds:6,rocks:48},{cars:235,parks:20},{steam:65},{pens:11,linger:7},{diameter:74},{hunters:3},{koi:12,lotus:10}
+  {peaks:64,towns:15,woods:35,boats:3},{boats:2,trees:19,birds:6,rocks:48},{cars:235,parks:20},{steam:65},{pens:11,linger:7},{diameter:74},{hunters:3},{koi:12,lotus:10},
+  {speed:112,wagons:4,cabins:10,pines:65},{rain:49,dew:52},{ridges:11,maples:2,leaves:18}
 ];
 function densities(data){
   return defaults.map((d,i)=>Object.fromEntries(Object.keys(d).map(key=>{
@@ -3113,6 +3150,7 @@ function scenery(width,f,icons,canvas,scale,prior){
   const c=layer.getContext('2d');c.scale(scale,scale);
   const r=seed(45678),sites=[],trees=[];
   const clear=(x,y,pad)=>icons.every(o=>x<o.x-pad||x>o.x+o.w+pad||y<o.y-pad||y>o.y+o.h+pad);
+  if(theme>=11)return Object.assign([railway,rainy,zen][theme-11](c,width,icons,canvas,scale),{layer});
   if(theme>=7)return Object.assign([inkParade,ballPit,lanternRun,koiGarden][theme-7](c,width,icons,canvas,scale),{layer});
   if(theme===5)return {layer,...cityLayer(c,width,icons,canvas,scale)};
   if(theme===6){
@@ -3200,6 +3238,8 @@ function paint(c,scene,width,f,t,base=true,k=1,old=null){
 }
 </script>
 <script src="playgrounds.js"></script>
+<script src="worlds.js"></script>
+<script src="atmosphere.js"></script>
 <script id="player">
 const el=id=>document.getElementById(id);
 const mac=!!(window.deskliveOptions&&window.webkit?.messageHandlers?.desklive);
@@ -3257,7 +3297,7 @@ const uniform=name=>{
 };
 const mode=uniform('mode'),picker=el('picker');
 function choose(index){
-  if(!Number.isInteger(index)||index<0||index>=11||index===theme)return;
+  if(!Number.isInteger(index)||index<0||index>=14||index===theme)return;
   theme=index;syncControls();layout(true);draw(0);
 }
 const clock=uniform('time'),surge=uniform('surge'),res=uniform('resolution'),sz=uniform('size');
@@ -3426,6 +3466,7 @@ function layout(reset=false){
     for(const line of before.paths)if(line.manual&&line.pts.every(([x,y])=>!scene.fields.some(o=>blocksPoint(o,x,y,18))))scene.paths.push(line);
   }
   equip(scene,W,target,reset?null:before);
+  petRoute(scene,W,target,reset?null:before);
   if(!gl&&theme<5)canvasGround(scene.layer,target);
   if(gl&&theme===10){
     if(scene.layer!==before?.layer){
@@ -3473,7 +3514,7 @@ function resize(){
   draw(0);
 }
 function draw(dt){
-  if(theme===8&&dt>0&&scene.active<=0&&blend===1)return;
+  if(theme===8&&!world.pet&&dt>0&&scene.active<=0&&blend===1)return;
   const morphing=blend<1;
   elapsed+=dt;
   if(morphing){
@@ -3512,16 +3553,18 @@ function draw(dt){
     // Keep moving wildlife and the boat in one pass during terrain changes.
     paint(ctx,scene,W,target,elapsed,false,k,previous);
   }else paint(ctx,scene,W,target,elapsed,!underlay);
+  companion(ctx,scene,elapsed,dt);
 }
 // Track the target cadence separately from simulation time. Otherwise e.g.
 // a 75 Hz display repeatedly discards the leftover 10 ms and drops to 37.5.
 let due=0;
 function frame(now){
   raf=requestAnimationFrame(frame);
-  const interval=1000/rate;
+  const interval=1000/limitRate();
   if(last&&now<due-1.1)return;
   due=(!last||now-due>interval?now:due)+interval;
   const ms=last?now-last:0;last=now;
+  recordFrame(ms);
   if(ms>interval*1.9 && ms<200)slow++;else slow=Math.max(0,slow-1);
   if(theme<5&&slow>=70 && budget>1100000){
     budget=Math.max(1100000,budget*.72);resizeSea();slow=0;
@@ -3539,7 +3582,7 @@ function frame(now){
 }
 function stop(){cancelAnimationFrame(raf);raf=0;last=0}
 function play(){
-  stop();
+  stop();syncAudio();
   if(!paused && !document.hidden && !gl?.isContextLost())raf=requestAnimationFrame(frame);
 }
 function fromDesktop(a){
@@ -3637,6 +3680,7 @@ function selection(o){
   });
 }
 function installStudio(){
+  installAtmosphere();
   for(const n of document.querySelectorAll('[data-tab]'))n.onclick=()=>setTab(n.dataset.tab);
   setTab('scenes');
   if(!native){el('startup').disabled=true;el('startupHint').textContent='Available in the Windows app.'}
@@ -3681,7 +3725,8 @@ function installStudio(){
   const images=[
     ['Tide Pool',0,'beach'],['Islands',5,'islands'],['Meadow',1,'meadow'],['Ocean',2,'ocean'],
     ['Forest',3,'forest'],['Old Map',4,'map'],['City',6,'city'],['Desk',7,'desk'],
-    ['Ink Parade',8,'ink'],['Ball Pit',9,'balls'],['Lantern Run',10,'maze'],['Koi Garden',11,'pond']
+    ['Ink Parade',8,'ink'],['Ball Pit',9,'balls'],['Lantern Run',10,'maze'],['Koi Garden',11,'pond'],
+    ['Miniature Railway',12,'railway'],['Rainy Window',13,'rain'],['Zen Garden',14,'zen']
   ];
   for(const [title,i,key] of images){
     const n=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');
@@ -3707,7 +3752,10 @@ function updateSliders(){
     range.onchange=()=>{counts[profile()][key]=+range.value;layout(true);draw(0)};
     row.append(title,range,read);box.append(row);
   }
-  el('densityHint').textContent=theme>=7?['Watch the pens and brushes draw together. Tap near them for a short nap.','Tap to send balls bouncing. White balls protect your shortcuts.','Tap to guide the firefly. Pink crystals slow the sentinels and grant a brief shield.','Tap the water to feed the koi.'][theme-7]:theme===5?'Click near a street to bounce a ball into traffic. Cars brake, queue and start again.':theme===6?'Items are arranged around desktop icons and widgets. On small desks, some may not fit.':'Saved separately for each view. Placement depends on free space around icons and widgets.';
+  el('densityHint').textContent=theme>=7?['Watch the pens and brushes draw together. Tap near them for a short nap.','Tap to send balls bouncing. White balls protect your shortcuts.','Tap to guide the firefly. Pink crystals slow the sentinels and grant a brief shield.','Tap the water to feed the koi.',
+    'Click near the track to place a temporary stop signal. Icon platforms cover the line.',
+    'Drag across the glass to wipe the mist. New rain gradually fills the clearing.',
+    'Drag to rake the sand. Tap to trace rings. The garden smooths over after a few seconds.'][theme-7]:theme===5?'Click near a street to bounce a ball into traffic. Cars brake, queue and start again.':theme===6?'Items are arranged around desktop icons and widgets. On small desks, some may not fit.':'Saved separately for each view. Placement depends on free space around icons and widgets.';
 }
 const cities={
   Tehran:['تهران',35.6892,51.389],Mashhad:['مشهد',36.298,59.606],Isfahan:['اصفهان',32.655,51.668],
@@ -4146,7 +4194,7 @@ el('clearPhoto').onclick=()=>{
 function settings(){
   return {type:'settings',index:theme,view:+wide,style:ink?1:0,layout:islands?1:rightBank?2:0,widgets,
     penColor:el('penColor').value,penSize:+el('penSize').value,rainbow:el('rainbow').checked,drawInk:el('drawInk').checked,
-    counts,season,drift,photo:memoryPhoto,daily:el('daily').checked,startup:el('startup').checked,day:dayStamp()};
+    counts,season,drift,world:{...world},photo:memoryPhoto,daily:el('daily').checked,startup:el('startup').checked,day:dayStamp()};
 }
 function applySettings(data){
   photoRequest++;el('save').disabled=false;setPhoto(data.photo);
@@ -4162,12 +4210,13 @@ function applySettings(data){
   el('penColor').value=/^#[0-9a-f]{6}$/i.test(data.penColor||'')?data.penColor:'#207da0';
   el('penSize').value=number(data.penSize,1,22,5);
   el('rainbow').checked=data.rainbow===true;el('drawInk').checked=data.drawInk!==false;
+  world=worldOptions(data.world,dayStamp());
   const next=densities(data.counts);
   const changingScene=JSON.stringify(next)!==JSON.stringify(counts)||theme!==data.index||wide!==(data.view===1)||ink!==(data.style===1);
   season=['sakura','maple'].includes(data.season)?data.season:'plumeria';
   drift=['sakura','maple','plumeria'].includes(data.drift)?data.drift:'match';
   counts=next;wide=data.view===1;ink=data.style===1;islands=data.layout===1;rightBank=data.layout===2;
-  theme=[1,2,3,4,5,6,7,8,9,10].includes(data.index)?data.index:0;
+  theme=[1,2,3,4,5,6,7,8,9,10,11,12,13].includes(data.index)?data.index:0;
   active=widgets.length?0:-1;
   refreshFeeds();syncControls();inspect();renderWidgets();
   if(W){layout(changingScene||paused);draw(0)}
@@ -4184,7 +4233,7 @@ function syncControls(){
   gl?.uniform1i(mode,theme);gl?.uniform1i(uniform('ink'),+ink);
   document.title='Desklive · '+el('themePick').value;
   el('sceneName').textContent=theme?el('themePick').value:'Beach  /  '+el('camera').value+'  /  '+el('finish').value;
-  updateSliders();
+  updateSliders();syncAtmosphere();
 }
 function fit(){
   const open=!panel.hidden,narrow=innerWidth<=670;
@@ -4513,6 +4562,7 @@ for(const key of fields){
   if(['shape','zoom','pad'].includes(key))n.onchange=refresh;
 }
 function inkSample(x,y,begin=false){
+  if(!paused&&(theme===12||theme===13)){scene.trace(x,y,begin);return}
   if(theme!==7||paused||!el('drawInk').checked)return;
   scene.trace(x,y,begin,el('penColor').value,+el('penSize').value,el('rainbow').checked);
 }
@@ -4521,7 +4571,7 @@ function interact(){
   stage.addEventListener('pointerdown',e=>{
     if(e.button!==0||e.target.closest('.folder,.widget'))return;
     origin=pointer(e);
-    if(theme!==7||!el('drawInk').checked){disturb(scene,...origin,elapsed);return}
+    if(theme!==12&&theme!==13&&(theme!==7||!el('drawInk').checked)){disturb(scene,...origin,elapsed);return}
     pointerId=e.pointerId;dragged=false;stage.setPointerCapture(pointerId);
     inkSample(...origin,true);
   });
@@ -4571,7 +4621,7 @@ if(native){
     const data=JSON.parse(localStorage.getItem(storageKey));
     if(data){
       if(data.daily&&data.day<dayStamp()){
-        data.index=(data.index+dayStamp()-data.day)%11;data.day=dayStamp();
+        data.index=(data.index+dayStamp()-data.day)%14;data.day=dayStamp();
         localStorage.setItem(storageKey,JSON.stringify(data));
       }
       applySettings(data);
@@ -4631,7 +4681,7 @@ setInterval(()=>{
     try{
       const data=JSON.parse(localStorage.getItem(storageKey));
       if(data?.daily&&data.day<dayStamp()){
-        choose((theme+dayStamp()-data.day)%11);
+        choose((theme+dayStamp()-data.day)%14);
         localStorage.setItem(storageKey,JSON.stringify(settings()));
       }
     }catch{}

@@ -5,12 +5,14 @@ const focus={
   beach:[0,.112,.38],islands:[.55,0,.445],meadow:[.18,.16,.68],
   ocean:[.08,.12,.65],forest:[.07,.1,.69],map:[.07,.18,.7],
   city:[.105,.18,.47],desk:[.14,.02,.7],ink:[.29,.21,.37],
-  balls:[.26,.265,.36],maze:[.245,.24,.39],pond:[.28,.32,.49]
+  balls:[.26,.265,.36],maze:[.245,.24,.39],pond:[.28,.32,.49],
+  railway:[.477,.535,.443],rain:[.258,.14,.809],zen:[.175,.183,.66]
 };
 module.exports=function previews(folder='docs/gallery'){
   const output={};
   for(const [name,[x,y,zoom]] of Object.entries(focus)){
     const path=folder+'/'+name+'.jpg';
+    if(!fs.existsSync(path)&&!fs.existsSync('docs/gallery/'+name+'.jpg')){output[name]=output.meadow;continue}
     const img=jpeg.decode(fs.readFileSync(fs.existsSync(path)?path:'docs/gallery/'+name+'.jpg'),{useTArray:true,maxResolutionInMP:4});
     const width=320,height=180,data=Buffer.alloc(width*height*4,255);
     for(let i=0;i<width*height;i++){

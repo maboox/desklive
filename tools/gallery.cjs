@@ -17,12 +17,12 @@ const fs=require('node:fs');
       await page.screenshot({path:'gallery/'+name+'.jpg',type:'jpeg',quality:90});
       if(errors.length)throw Error(errors.join('\n'));
     };
-    for(const [name,index] of [['meadow',1],['city',5],['ink',7],['balls',8],['maze',9],['pond',10]]){
+    for(const [name,index] of [['meadow',1],['city',5],['ink',7],['balls',8],['maze',9],['pond',10],['railway',11],['rain',12],['zen',13]]){
       await page.evaluate(({index,name})=>{
         items=cornerLayout(W);
         if(index>=5)items=[{x:18,y:24,w:65,h:74},...Array.from({length:6},(_,j)=>({x:W-260+(j%3)*86,y:23+Math.floor(j/3)*86,w:70,h:76}))];
 
-        applySettings({index,layout:1,view:0,widgets:[]});
+        applySettings({index,layout:1,view:0,widgets:[],world:{pet:index>=11}});
         if(index===8||index===10){
           items.push({x:W*.285,y:429,w:67,h:76},{x:W*.285+79,y:429,w:67,h:76});
           layout(true);

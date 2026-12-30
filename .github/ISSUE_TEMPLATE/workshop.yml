@@ -1,0 +1,21 @@
+name: Community Workshop
+description: Share a Desklive look with other desktop artists
+title: "[Workshop] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This post will be public. Copy a look in Studio → Life. Only share the DL1 code and a short description. Keep personal screenshots, notes, feeds and file paths private.
+  - type: textarea
+    id: look
+    attributes:
+      label: Desklive look
+      description: Paste your complete DL1 code
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: inspiration
+    attributes:
+      label: About the scene
+      description: Tell us what to look for.

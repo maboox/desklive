@@ -494,3 +494,44 @@ test('actual painted radii stay separated through impacts, flight and successive
     assert.ok(s.balls.filter(b=>b.R>=b.size*.95).length>s.balls.length*.94);
   }
 });
+
+const lifeScript=terrainScript+'\n'+fs.readFileSync('src/Beach/worlds.js','utf8')+'\n'+fs.readFileSync('src/Beach/atmosphere.js','utf8');
+test('the railway has a continuous, constant-distance circuit on wide and portrait screens',()=>{
+  const circuit=new Function(lifeScript+';return alpineTrack')();
+  for(const w of [570,1778,3170]){
+    const rail=circuit(w);
+    for(let s=-149;s<rail.length;s+=7){
+      const p=rail.at(s),q=rail.at(s+1);
+      assert.ok(Math.abs(Math.hypot(p.x-q.x,p.y-q.y)-1)<.01);
+      assert.ok(p.x>0&&p.x<w&&p.y>0&&p.y<1000);
+    }
+  }
+});
+test('Workshop shares visual preferences only, with bounded and versioned input',()=>{
+  const run=new Function(lifeScript+`;let islands=false,season='sakura',drift='match',widgets=[{memo:'private'}];
+    world=worldOptions({pet:true,light:'auto',volume:61,growRail:true},200);
+    return {readLook,encode:(i,v)=>{theme=i;wide=v;return lookCode()}};`)();
+  for(let n=0;n<15;n++){
+    const code=run.encode(n===14?0:n,n===14),v=run.readLook(code);
+    assert.ok(v&&v.pet&&v.light==='auto');
+    for(const k of ['volume','photo','widgets','growRail','url','script','__proto__']){
+      const bad=JSON.stringify({...v,[k]:'https://example.invalid'});
+      assert.equal(run.readLook('DL1.'+btoa(bad)),null);
+    }
+    assert.ok(!JSON.stringify(v).includes('private'));
+    v.counts[Object.keys(v.counts)[0]]=999999;
+    assert.equal(run.readLook('DL1.'+btoa(JSON.stringify(v))),null);
+  }
+  for(const v of ['DL1.','DL1.e30=','DL1.@@','DL2.e30=',null,'x'.repeat(2000)])assert.equal(run.readLook(v),null);
+});
+test('growth is opt-in and independent, auto lighting is local and performance recovers',()=>{
+  const testLife=new Function(lifeScript+`;let rate=60,panel={hidden:true};
+    world=worldOptions({growRail:true,railwaySince:20,zenSince:24,volume:305},26);localDay=26;
+    const a=[gardenAge(11),gardenAge(13),gardenAge(0),world.volume];world.growZen=true;
+    a.push(gardenAge(13),lightAt('auto',0)[1],lightAt('auto',12)[1],lightAt('auto',18)[0]);
+    for(let j=0;j<90;j++)recordFrame(40);
+    a.push(limitRate());
+    for(let j=0;j<800;j++)recordFrame(1000/limitRate());
+    a.push(limitRate());world.performance='eco';a.push(limitRate());return a;`);
+  assert.deepEqual(testLife(),[3,0,0,100,1,1,0,1,45,60,24]);
+});

@@ -120,6 +120,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     private func makeView(_ window:NSWindow, editing:Bool)->WKWebView {
         let config=WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback=[]
         let scripts=config.userContentController
         scripts.add(self,name:"desklive")
         let size=wall.frame.size
@@ -169,7 +170,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             if !last.isEmpty {send(web,["type":"layout","icons":last])}
             if !editing {state()}
         case "settings" where editing:
-            guard let idx=data["index"] as? Int,(0...10).contains(idx),let widgets=data["widgets"] as? [Message],widgets.count<=12 else {return}
+            guard let idx=data["index"] as? Int,(0...13).contains(idx),let widgets=data["widgets"] as? [Message],widgets.count<=12 else {return}
             do {
                 let on=(data["startup"] as? Bool)==true
                 if on != (SMAppService.mainApp.status == .enabled) {
@@ -180,6 +181,9 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 try save(cfg);send(canvas,settings);studio?.close()
             } catch {notice("Could not apply settings. Check Login Items in System Settings. "+error.localizedDescription)}
         case "cancel" where editing: studio?.close()
+        case "workshop" where editing:
+            let path=(data["share"] as? Bool)==true ? "/new?template=workshop.yml" : "?q=is%3Aissue%20in%3Atitle%20Workshop"
+            if let link=URL(string:"https://github.com/maboox/desklive/issues"+path) { NSWorkspace.shared.open(link) }
         case "update" where editing: releases()
         case "feed":
             send(web,["type":"headlines","url":data["url"] as? String ?? "","items":[],"error":"RSS is unavailable in the Mac preview."])
@@ -214,7 +218,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool { openStudio();return true }
     private func tick(){
         if studio==nil,settings["daily"] as? Bool==true,let d=settings["day"] as? Int,d<day,let idx=settings["index"] as? Int {
-            var next=settings;next["index"]=(idx+day-d)%11;next["day"]=day
+            var next=settings;next["index"]=(idx+day-d)%14;next["day"]=day
             try? save(next); send(canvas,settings)
         }
         if !paused { readIcons() }
@@ -246,7 +250,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if e.type == .leftMouseUp {
             if !drawing && distance<5 && desktopPoint(p) {send(canvas,["type":"tap","x":x,"y":y])}
             start=nil
-        } else if settings["index"] as? Int==7 && distance>4 && e.timestamp-lastMove>0.012 {
+        } else if [7,12,13].contains(settings["index"] as? Int ?? -1) && distance>4 && e.timestamp-lastMove>0.012 {
             lastMove=e.timestamp
             send(canvas,["type":"ink","x":x,"y":y,"begin":!drawing,"sx":origin.x/size.width,"sy":origin.y/size.height])
             drawing=true
