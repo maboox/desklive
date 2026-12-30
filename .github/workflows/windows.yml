@@ -10,11 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: desklive-package-${{ github.ref }}
+  group: desklive-gallery-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   beach:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Capture gallery')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

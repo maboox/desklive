@@ -491,7 +491,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     func applicationDidFinishLaunching(_ notification:Notification) {
         if !testing,let data=try? Data(contentsOf:profile), let cfg=try? JSONSerialization.jsonObject(with:data) as? Message { settings=cfg }
-        if (settings["index"] as? Int ?? 0)>10 {settings["index"]=1}
+        if (settings["index"] as? Int ?? 0)>10 {settings["index"]=1;settings["day"]=day}
         item=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         item.button?.image=NSImage(systemSymbolName:"water.waves",accessibilityDescription:"Desklive")
         if item.button?.image==nil {item.button?.title="D"}

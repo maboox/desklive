@@ -71,7 +71,7 @@ internal sealed partial class Wallpaper : Form
         JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true, JsonElement? world=null)
     {
         public string type => "settings";
-        public bool Valid() => view is 0 or 1 && index is >= 0 and <= 13 && (counts==null || counts.Length<=15) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
+        public bool Valid(bool legacy=false) => view is 0 or 1 && index>=0 && index<=(legacy?13:10) && (counts==null || counts.Length<=(legacy?15:12)) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
             widgets is { Length: <= 12 } && Array.TrueForAll(widgets,w => w.ValueKind == JsonValueKind.Object);
     }
     private Settings settings = new(0,0,2,[]);
@@ -107,7 +107,7 @@ internal sealed partial class Wallpaper : Form
         try
         {
             if (File.Exists(settingsFile) && new FileInfo(settingsFile).Length <= 1048576 &&
-                JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile)) is { } saved && saved.Valid())
+                JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile)) is { } saved && saved.Valid(legacy:true))
                 settings=saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
@@ -283,6 +283,7 @@ internal sealed partial class Wallpaper : Form
     {
         int now=Today;
         if(value.index>10)value=value with {index=1,day=now};
+        if(value.counts is {Length:>12})value=value with {counts=value.counts[..12]};
         int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%11 : 0;
         return value with { day=now, index=(value.index+n)%11 };
     }

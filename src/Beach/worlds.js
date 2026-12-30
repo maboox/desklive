@@ -44,11 +44,13 @@ function growField(c,s,w,f,age){
     const v=woods?s.path(u)+(i%2?1:-1)*(57+45*r()):65+r()*867;
     if(f.at(u,v)<65||s.plants.some(p=>Math.hypot(u-p.x,v-p.y)<p.s*63))continue;
     s.growthClusters++;
-    for(let j=0;j<(woods?2:6)*age;j++){
-      const a=j*2.39,d=Math.sqrt(j)*(woods?19:13);
-      const x=u+Math.cos(a)*d,y=v+Math.sin(a)*d*.71;
+    const heading=r()*TAU,spread=.77+r()*.72,clump=.37+r()*.67;
+    const steps=woods?2:3+Math.floor(r()*6);
+    for(let j=0;j<steps*age;j++){
+      const a=j*2.39+heading+.35*r(),d=Math.sqrt(j)*(woods?19:13)*spread*(.79+.49*r());
+      const x=u+Math.cos(a)*d,y=v+Math.sin(a)*d*clump;
       c.save();c.translate(x,y);c.rotate(r()*.68-.34);
-      const k=(.61+.56*r())*(1-j*(woods?.064:.022));
+      const k=(.45+.73*r())*(1-j*(woods?.064:.018));
       c.scale(k,k);
       if(woods){
         haze(c,3,7,23,11,'#17270a89');
@@ -121,6 +123,14 @@ function deskLight(c,s,w){
   oval(c,36,0,13,44,'#e1ac58');oval(c,38,0,11,41,'#ffe293');
   oval(c,40,0,9,35,'#ffffdf');haze(c,43,0,39,71,'#fff97497');
   c.restore();
+  if(s.laptop){
+    const l=s.laptop;
+    c.save();c.translate(l.x,l.y);c.rotate(l.a);c.scale(l.k,l.k);
+    haze(c,0,-98,386,244,'#9894ff40');
+    panelRect(c,-258,-236,516,207,12,ramp(c.createLinearGradient(0,-236,0,-29),'#667dfa30','#ffb47c47','#c187ff2a'));
+    haze(c,124,-161,76,71,'#ffd9a453');
+    c.restore();
+  }
   if(s.phone)haze(c,s.phone.x,s.phone.y,95,137,'#79bbff37',s.phone.a);
 }
 
@@ -128,11 +138,16 @@ function coastalLight(c,s,w,f,t){
   if(!s.beacon){
     // Find a bank facing the open water, avoiding the icon clouds.
     let best=Infinity,spot;
+    const avoid=[...items,...widgets.map(bounds)];
+    const {branches,rocks,crabs}=s.g;
     for(let y=105;y<903;y+=17)for(let x=45;x<w-45;x+=15){
       const a=Math.atan2(510-y,w*.5-x),d=f.at(x,y);
-      const score=Math.abs(y-310)*.28+Math.abs(d+22)*5;
+      const score=Math.abs(y-475)*.31+Math.abs(d+31)*5;
+      if(branches.some(o=>Math.abs(x-o.x)<o.scale*356+32&&Math.abs(y-o.y)<o.scale*271+30))continue;
+      if(rocks.some(o=>o.s>8&&Math.hypot(o.x-x,o.y-y)<o.s+33)||
+         crabs.some(o=>Math.hypot(o.x-x,o.y-y)<72))continue;
       if(score>=best||f.at(x+Math.cos(a)*102,y+Math.sin(a)*102)<25)continue;
-      if([...items,...widgets.map(bounds)].some(o=>x>o.x-37&&x<o.x+o.w+37&&y>o.y-37&&y<o.y+o.h+37))continue;
+      if(avoid.some(o=>x>o.x-37&&x<o.x+o.w+37&&y>o.y-37&&y<o.y+o.h+37))continue;
       best=score;spot={x,y,a,buoy:d>0};
     }
     s.beacon=spot||{x:w*.81,y:182,a:2.55,buoy:true};
@@ -141,9 +156,9 @@ function coastalLight(c,s,w,f,t){
   c.save();c.translate(x,y);
   const angle=a+.48*Math.sin(t*.23),length=Math.min(w*.51,663);
   c.rotate(angle);if(wide)c.scale(.82,.82);
-  const beam=ramp(c.createLinearGradient(0,0,length,0),'#fffddc42','#ffdc9021','#ffeaa700');
-  for(let i=1;i<=7;i++){
-    const width=length*(.090+i*.028);
+  const beam=ramp(c.createLinearGradient(0,0,length,0),'#fffddc13','#ffdc9009','#ffeaa700');
+  for(let i=1;i<=24;i++){
+    const width=length*(.085+i*.0083);
     polygon(c,beam,0,-6,length,-width,length,width,0,6);
   }
   haze(c,length*.48,0,length*.68,101,'#ffd97844');
@@ -197,6 +212,21 @@ function streetLights(c,s,w,t){
   // Occlude the traffic lights exactly as in the daytime renderer.
   c.globalCompositeOperation='destination-out';c.drawImage(s.skyline,0,0,w,1000);
   c.globalCompositeOperation='source-over';
+  if(!s.windowLayer){
+    s.windowLayer=makeCanvas(c.canvas.width,c.canvas.height);
+    const lights=s.windowLayer.getContext('2d');
+    lights.scale(c.canvas.width/w,c.canvas.height/1000);s.view.transform(lights);
+    for(const b of s.buildings)for(const pane of b.windows){
+      const [x,y,reverse,X,Y,width,height]=pane;
+      lights.save();lights.translate(x,y);
+      if(reverse)lights.transform(0,1,1,1,0,0);
+      else lights.transform(1,0,1,1,0,0);
+      lights.fillStyle=reverse?'#ffcd79c0':'#ffb142b0';lights.fillRect(X+.4,Y+.42,width-.8,height-.84);
+      lights.fillStyle='#fffbcc90';lights.fillRect(X+.6,Y+.42,width*.36,height-.9);
+      lights.restore();
+    }
+  }
+  c.drawImage(s.windowLayer,0,0,w,1000);
 }
 
 function nightLights(s,w,f,t){

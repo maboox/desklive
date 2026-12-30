@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Desklive</h1>
 <p align="center"><strong>Live wallpapers that make room for your desktop icons.</strong><br>
-Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Fourteen scenes &nbsp; · &nbsp; Fifteen widgets &nbsp; · &nbsp; Offline games</p>
+Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fifteen widgets &nbsp; · &nbsp; Offline games</p>
 
 <p align="center"><b>English</b> &nbsp; · &nbsp; <a href="README.fa.md"><b>فارسی &nbsp;←&nbsp; راهنمای کامل و دانلود</b></a></p>
 
@@ -27,39 +27,46 @@ Connect an extended desktop, then turn on **Studio → Settings → Displays →
 
 Extra screens use slots ordered from left to right, then top to bottom. Check those slots if you rearrange the monitors. Widget contents, your framed photo and audio stay on the primary display. Mirrored displays show the same image by design. The HTML demo works within one tab.
 
-## Music on your desktop
+## After dark
 
-[![Local music player over a rainy evening skyline](docs/gallery/music.jpg)](docs/gallery/music.jpg)
+[![A reading lamp on the desk](docs/gallery/desk-night.jpg)](docs/gallery/desk-night.jpg)
 
-1. Open **Studio → Widgets → Music player**. Choose **Add local audio** to select up to 100 tracks. MP3, WAV and M4A are good starting points. Playback depends on your device's codecs.
-2. Select the track to start with, use the arrows to reorder the list and choose your volume and repeat mode. Drag the player into place, then click **Apply**.
-3. Press **Play** on the desktop. Click the timeline to seek, skip tracks, shuffle, repeat one song or loop the playlist. Click the speaker to mute and restore the volume.
+In **Studio → Life → Lighting**, choose **Night** or **Local day & night**. Use **Night lights** to adjust the intensity. Light follows the moving objects in each scene, from the koi below the surface to the headlights in City.
 
-One player is available per layout. Windows and Mac remember the playlist, including local paths. Playback starts manually. Keep files in place or remove and add them again after moving them. Removing a track leaves the file untouched. Workshop codes exclude your playlist. The browser demo forgets selected files when you reload or close the tab.
-
-## Railway, rain and sand
-
-[![A steam train crosses a river winding through a miniature Alpine village](docs/gallery/railway.jpg)](docs/gallery/railway.jpg)
-
-Click near the rails to signal a stop. The engine brakes, waits, then pulls its carriages away. Station roofs shelter your shortcuts. Change the number of coaches and houses, forest density and cruising speed in **Scenes**.
-
-| [![Rain on glass above a night skyline](docs/gallery/rain.jpg)](docs/gallery/rain.jpg) | [![Raked sand, moss and a maple canopy](docs/gallery/zen.jpg)](docs/gallery/zen.jpg) |
+| [![Koi in the moonlight](docs/gallery/koi-night.jpg)](docs/gallery/koi-night.jpg) | [![A beam sweeps across the shore](docs/gallery/beach-night.jpg)](docs/gallery/beach-night.jpg) |
 | --- | --- |
-| **Rainy Window** · Wipe the glass with a drag. Droplets merge on the way down and mist gradually returns. | **Zen Garden** · Drag a five-tooth rake across the sand or tap to trace rings. The lines soften and disappear. |
+| **Koi Garden** · Each fish carries a subtle glow. | **Beach** · A beacon sweeps across the water. |
+
+## Windows Now Playing
+
+[![Music player connected to a sample media session](docs/gallery/music.jpg)](docs/gallery/music.jpg)
+
+1. Choose **Studio → Widgets → Music player**, position the widget and press **Apply to desktop**.
+2. Start playback in Spotify, Media Player or another app that shares its playback session with Windows. Desklive follows the active session and shows the available title, artist, artwork and timeline.
+3. Use the controls on your desktop. Skip, seek, shuffle and repeat depend on the app. If the player keeps the session private, it won't appear.
+
+The screenshot uses sample metadata. Windows needs no music files or account in Desklive. The Mac preview and browser demo retain their local playlists. The demo forgets files when you close the tab or reload.
+
+## Live Desktop Evolution
+
+[![Growth stages in Studio](docs/gallery/evolution.jpg)](docs/gallery/evolution.jpg)
+
+Open **Studio → Life** and pick **Meadow**, **Forest** or **Koi Garden**. Click **1–4** to preview growth immediately. Choose **Return to today** to leave the preview. Switch on **Grow over time** and apply. Flowers bloom, mushrooms spread along the forest path or new water lilies appear in the pond.
+
+Each scene has its own start date. All three share an interval of 1, 2, 3 or 7 local days per stage. With the default two days, you reach stage four after six days. [See the guide](docs/SCENES.md).
 
 ### Bring a scene to life
 
 In **Studio → Life**, try lighting that follows your local clock, choose a fixed mood, or keep the original palette. Set local dawn and dusk hours in Auto. Pick one of eight ambient sounds or let each scene choose its own.
 
-- **Live desktop evolution** works independently in Railway and Zen Garden. Choose 1, 2, 3 or 7 calendar days per stage. A progress bar shows the current stage and when the next one arrives. The fourth stage is the last. Restart growth whenever you like.
 - **Adaptive** lowers the frame rate during sustained load, then tests higher targets. Set a 24, 30, 45 or 60 FPS ceiling. Eco caps it at 24 FPS. The desktop menu's 30 FPS cap still applies when selected.
 - **Community Workshop** includes five ready-made looks. Save up to twelve named favorites locally, including looks you preview from a code. Choose **Copy my look** and paste your DL1 code into a [new Workshop post](https://github.com/maboox/desklive/issues/new?template=workshop.yml). To try a [community look](https://github.com/maboox/desklive/issues?q=is%3Aissue%20in%3Atitle%20Workshop), paste its code into Life, preview it and apply. Posts are public and require manual submission. No GitHub account is needed to preview a code.
 
 ## Find a scene
 
-[![Studio with the Zen Garden preview](docs/gallery/scenes.jpg)](docs/gallery/scenes.jpg)
+[![Desklive Studio with Meadow](docs/gallery/scenes.jpg)](docs/gallery/scenes.jpg)
 
-Open **Scenes** to browse the fifteen previews, including both Beach views. All the pictures are part of the app and work offline. Select a card to try it, then choose **Apply** to keep it.
+Open **Scenes** to browse the twelve previews, including both Beach views. All the pictures are part of the app and work offline. Select a card to try it, then choose **Apply** to keep it.
 
 ## A desk of your own
 
@@ -117,7 +124,7 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 
 **Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.14 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.15 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 

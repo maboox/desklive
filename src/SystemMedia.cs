@@ -24,7 +24,7 @@ internal sealed class SystemMedia : IDisposable
     private int generation;
     private long refreshAt;
     private bool enabled,reading,command,sendCover;
-    private volatile bool changed;
+    private volatile bool changed,sessionChanged;
     public SystemMedia(Action<string> send)
     {
         post=send;
@@ -54,6 +54,15 @@ internal sealed class SystemMedia : IDisposable
         enabled=true;last="";sendCover=true;changed=true;
         timer.Start();Refresh();
     }
+    private void SessionChanged(Manager sender,CurrentSessionChangedEventArgs args)=>sessionChanged=true;
+    private void SessionsChanged(Manager sender,SessionsChangedEventArgs args)=>sessionChanged=true;
+    private void Disconnect()
+    {
+        if(manager==null)return;
+        try{manager.CurrentSessionChanged-=SessionChanged;}catch(Exception){}
+        try{manager.SessionsChanged-=SessionsChanged;}catch(Exception){}
+        manager=null;
+    }
     private void MetadataChanged(Session sender,MediaPropertiesChangedEventArgs args)=>changed=true;
     private void Select(Session? next)
     {
@@ -64,7 +73,7 @@ internal sealed class SystemMedia : IDisposable
     public void Stop()
     {
         if(!enabled)return;
-        enabled=false;timer.Stop();Select(null);manager=null;
+        enabled=false;timer.Stop();Select(null);Disconnect();
     }
     public void Dispose(){Stop();timer.Dispose();}
     private static async Task<string> Artwork(IRandomAccessStreamReference? picture)
@@ -106,9 +115,17 @@ internal sealed class SystemMedia : IDisposable
                 var m=await Manager.RequestAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
                 if(!enabled||request!=generation)return;
                 manager=m;
+                m.CurrentSessionChanged+=SessionChanged;
+                m.SessionsChanged+=SessionsChanged;
             }
+            bool switched=sessionChanged;sessionChanged=false;
             var next=Current(manager);
-            if(active!=next)Select(next);
+            // WinRT may project the same session into a new managed wrapper on
+            // each poll. Keep the metadata subscription until the player changes.
+            if(active?.SourceAppUserModelId!=next?.SourceAppUserModelId ||
+                (switched&&active!=next) ||
+                (active!=next&&active?.GetPlaybackInfo()?.PlaybackStatus!=next?.GetPlaybackInfo()?.PlaybackStatus))
+                Select(next);
             var s=active;
             if(s==null){
                 Send(new{type="systemPlayback",state="idle",generation});return;
@@ -130,11 +147,14 @@ internal sealed class SystemMedia : IDisposable
             }
             var info=s.GetPlaybackInfo();var caps=info.Controls;
             bool playing=info.PlaybackStatus==Status.Playing;
-            var t=s.GetTimelineProperties();
-            double duration=Math.Max(0,(t.EndTime-t.StartTime).TotalSeconds);
-            if(duration>604800)duration=0;
-            double position=Position((t.Position-t.StartTime).TotalSeconds,
-                (DateTimeOffset.UtcNow-t.LastUpdatedTime).TotalSeconds,playing?info.PlaybackRate??1:0,duration);
+            double duration=0,position=0;
+            try{
+                var t=s.GetTimelineProperties();
+                duration=Math.Max(0,(t.EndTime-t.StartTime).TotalSeconds);
+                if(duration>604800)duration=0;
+                position=Position((t.Position-t.StartTime).TotalSeconds,
+                    (DateTimeOffset.UtcNow-t.LastUpdatedTime).TotalSeconds,playing?info.PlaybackRate??1:0,duration);
+            }catch(Exception){duration=0;} // Live streams may have no seekable timeline.
             Send(new{type="systemPlayback",generation,source,title,artist,state=playing?"playing":"paused",
                 duration,position=Math.Round(position,1),cover=sendCover?cover:null,
                 shuffle=info.IsShuffleActive==true,
@@ -146,7 +166,7 @@ internal sealed class SystemMedia : IDisposable
         }catch(Exception){
             if(!enabled)return;
             if(active!=null)Select(null);
-            manager=null;
+            Disconnect();
             Send(new{type="systemPlayback",state="unavailable",generation});
         }finally{reading=false;}
     }
@@ -164,7 +184,7 @@ internal sealed class SystemMedia : IDisposable
         command=true;
         try{
             var s=active;
-            if(Current(manager)?.SourceAppUserModelId!=s.SourceAppUserModelId)return;
+            if(sessionChanged||Current(manager)?.SourceAppUserModelId!=s.SourceAppUserModelId)return;
             var info=s.GetPlaybackInfo();var c=info.Controls;
             bool playing=info.PlaybackStatus==Status.Playing;
             var request=op.GetString() switch {

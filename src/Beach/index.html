@@ -2649,6 +2649,7 @@ function cityBuilding(lot,x,y,w,h,r){
   return {x,y,w,h,wall,floors,lot,depth:x+y+(w+h)*.5};
 }
 function roofBlock(c,building,r){
+  building.windows=[];
   const {w,h,wall,floors}=building;
   const x=building.x-wall,y=building.y-wall;
   const schemes=[['#f7cc85','#cd694a','#993e39'],['#dcd5c1','#699097','#355768'],['#ece2c9','#adad98','#896e55'],['#f1bb94','#e87854','#a6413c'],['#c8d7ce','#498989','#2b585b']];
@@ -2667,7 +2668,9 @@ function roofBlock(c,building,r){
       const v=i*level;
       for(let j=0;j<bays;j++){
         const X=3+j*size,Y=v+1.6;
-        panelRect(c,X,Y,size-2,level-3,.35,r()<.14?'#f7ce84':'#28556a','#eee6d0',.7);
+        const lit=r()<.14;
+        if(lit&&(!shop||reverse||i<floors-1))building.windows.push([x,y,reverse,X,Y,size-2,level-3]);
+        panelRect(c,X,Y,size-2,level-3,.35,lit?'#f7ce84':'#28556a','#eee6d0',.7);
         stroke(c,'#a8c7cdbc',.78,X+.8,Y+1,X+size-3,Y+1);
         stroke(c,'#71919d',.54,X+size*.43,Y,X+size*.43,Y+level-3);
       }
@@ -4727,6 +4730,7 @@ if(native){
   try{
     const data=JSON.parse(localStorage.getItem(storageKey));
     if(data){
+      if(data.index>10){data.index=1;data.day=dayStamp()}
       if(data.daily&&data.day<dayStamp()){
         data.index=(data.index+dayStamp()-data.day)%11;data.day=dayStamp();
         localStorage.setItem(storageKey,JSON.stringify(data));
