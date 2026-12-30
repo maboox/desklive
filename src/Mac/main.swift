@@ -1,10 +1,12 @@
 import AppKit
 import WebKit
+import AVFoundation
+import UniformTypeIdentifiers
 import ServiceManagement
 
 typealias Message = [String:Any]
 
-final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
+final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate, AVAudioPlayerDelegate {
     private let testing=CommandLine.arguments.contains("--test-wallpaper")
     private var item: NSStatusItem!
     private var wall: NSWindow!
@@ -26,6 +28,115 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private var finder: Bool {
         get { UserDefaults.standard.bool(forKey:"followFinder") }
         set { UserDefaults.standard.set(newValue,forKey:"followFinder") }
+    }
+    // Only the native open panel can grant an audio file. The two web views
+    // receive opaque keys, never file paths or permission to play arbitrary URLs.
+    private var stagedAudio = [String:String]()
+    private var audioPlayer: AVAudioPlayer?
+    private var audioTimer: Timer?
+    private var currentSong = ""
+    private var playbackState = "idle"
+    private var savedAudio: [String:String] {
+        settings["audioFiles"] as? [String:String] ?? [:]
+    }
+    private var publicSettings: Message {
+        var copy=settings
+        copy.removeValue(forKey:"audioFiles")
+        return copy
+    }
+    private func localAudio(_ url:URL) -> Bool {
+        guard url.isFileURL, url.path.hasPrefix("/"),url.path.count<=1024,
+              ["mp3","wav","m4a","aac","flac"].contains(url.pathExtension.lowercased()),
+              let values=try? url.resourceValues(forKeys:[.isRegularFileKey,.volumeIsLocalKey]) else {return false}
+        return values.isRegularFile==true && values.volumeIsLocal==true
+    }
+    private func pickSongs(_ web:WKWebView) {
+        guard let window=studio else {return}
+        let panel=NSOpenPanel()
+        panel.allowsMultipleSelection=true
+        panel.canChooseDirectories=false
+        panel.allowedContentTypes=["mp3","wav","m4a","aac","flac"].compactMap{UTType(filenameExtension:$0)}
+        panel.beginSheetModal(for:window){[weak self,weak web] result in
+            guard let self=self,let web=web,web===self.inspector,result == .OK else {return}
+            var tracks=[Message]()
+            for url in panel.urls.prefix(100) where self.localAudio(url) {
+                let key=self.savedAudio.first(where:{$0.value==url.path})?.key ??
+                    self.stagedAudio.first(where:{$0.value==url.path})?.key ??
+                    UUID().uuidString.replacingOccurrences(of:"-",with:"").lowercased()
+                if self.stagedAudio.count>=200 && self.stagedAudio[key]==nil {continue}
+                self.stagedAudio[key]=url.path
+                tracks.append(["id":key,"name":url.lastPathComponent])
+            }
+            self.send(web,["type":"songs","tracks":tracks])
+        }
+    }
+    private func keepSongs(_ widgets:[Message]) -> [String:String] {
+        var paths=[String:String]()
+        let saved=savedAudio
+        if let item=widgets.first(where:{$0["kind"] as? String=="music"}),let tracks=item["tracks"] as? [Message] {
+            for entry in tracks.prefix(100) {
+                if let key=entry["id"] as? String,let path=saved[key] ?? stagedAudio[key] {paths[key]=path}
+            }
+        }
+        return paths
+    }
+    private func stopAudio(){
+        audioTimer?.invalidate();audioTimer=nil
+        audioPlayer?.delegate=nil;audioPlayer?.stop();audioPlayer=nil
+        currentSong="";playbackState="idle"
+    }
+    private func musicReport(){
+        guard let player=audioPlayer else {return}
+        send(canvas,["type":"playback","id":currentSong,"state":playbackState,
+                     "duration":player.duration,"position":player.currentTime])
+    }
+    private func musicError(_ id:String){
+        stopAudio()
+        send(canvas,["type":"playback","id":id,"state":"error"])
+    }
+    func audioPlayerDidFinishPlaying(_ player:AVAudioPlayer,successfully flag:Bool){
+        guard player===audioPlayer else {return}
+        audioTimer?.invalidate();audioTimer=nil
+        playbackState=flag ? "ended" : "error"
+        musicReport()
+    }
+    func audioPlayerDecodeErrorDidOccur(_ player:AVAudioPlayer,error:Error?){
+        if player===audioPlayer {musicError(currentSong)}
+    }
+    private func musicCommand(_ data:Message){
+        guard let op=data["op"] as? String else {return}
+        if op=="stop" {stopAudio();return}
+        guard let id=data["id"] as? String,id.count==32 else {return}
+        func ratio(_ name:String) -> Double {min(1.0,max(0.0,data[name] as? Double ?? 0))}
+        if op=="play" {
+            if currentSong != id || audioPlayer == nil {
+                stopAudio()
+                guard let path=savedAudio[id],path.hasPrefix("/") else {musicError(id);return}
+                let url=URL(fileURLWithPath:path)
+                guard localAudio(url),let player=try? AVAudioPlayer(contentsOf:url) else {musicError(id);return}
+                audioPlayer=player;player.delegate=self;currentSong=id
+            }
+            guard let player=audioPlayer else {return}
+            if ratio("value")==1 {player.currentTime=0}
+            player.volume=Float(ratio("volume"))
+            guard player.play() else {musicError(id);return}
+            playbackState="playing"
+            audioTimer?.invalidate()
+            audioTimer=Timer.scheduledTimer(withTimeInterval:0.35,repeats:true){[weak self] _ in self?.musicReport()}
+            musicReport()
+            return
+        }
+        guard currentSong==id,let player=audioPlayer else {return}
+        switch op {
+        case "pause":
+            player.pause();audioTimer?.invalidate();audioTimer=nil;playbackState="paused";musicReport()
+        case "seek":
+            player.currentTime=ratio("value")*player.duration
+            if playbackState=="ended" {playbackState="paused"}
+            musicReport()
+        case "gain":player.volume=Float(ratio("value"))
+        default: break
+        }
     }
     private var day: Int {
         let c = Calendar.current.dateComponents([.year,.month,.day],from:Date())
@@ -152,10 +263,10 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                     ctx.getImageData(art.width>>1,art.height>>1,1,1).data[3] === 255;
                 if(!rendered || scene.koi.length===0 || scene.pads.length!==1) return "failed";
                 for(const index of [11,12,13]){
-                    window.deskliveReceive({type:'settings',index,layout:1,widgets:[],world:{pet:true,light:'auto'}});
+                    window.deskliveReceive({type:'settings',index,layout:1,widgets:[],world:{light:'auto'}});
                     window.deskliveReceive({type:'tap',x:.51,y:.44});
                     draw(.04);
-                    if(theme!==index || !world.pet || !underlay || gl && gl.getError()) return "failed";
+                    if(theme!==index || world.light!=="auto" || !underlay || gl && gl.getError()) return "failed";
                 }
                 return gl ? "WebGL 2" : "Canvas 2D";
                 """
@@ -172,9 +283,11 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             }
             settings["startup"]=SMAppService.mainApp.status == .enabled
             if editing {send(web,["type":"fonts","names":NSFontManager.shared.availableFontFamilies.sorted()])}
-            send(web,settings)
+            send(web,publicSettings)
             if !last.isEmpty {send(web,["type":"layout","icons":last])}
             if !editing {state()}
+        case "pickSongs" where editing: pickSongs(web)
+        case "music" where web===canvas: musicCommand(data)
         case "settings" where editing:
             guard let idx=data["index"] as? Int,(0...13).contains(idx),let widgets=data["widgets"] as? [Message],widgets.count<=12 else {return}
             do {
@@ -183,8 +296,9 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                     if on {try SMAppService.mainApp.register()} else {try SMAppService.mainApp.unregister()}
                 }
                 var cfg=data
+                cfg["audioFiles"]=keepSongs(widgets)
                 cfg["day"]=day
-                try save(cfg);send(canvas,settings);studio?.close()
+                try save(cfg);send(canvas,publicSettings);studio?.close()
             } catch {notice("Could not apply settings. Check Login Items in System Settings. "+error.localizedDescription)}
         case "cancel" where editing: studio?.close()
         case "workshop" where editing:
@@ -218,14 +332,14 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func windowWillClose(_ notification:Notification) {
         if let window=notification.object as? NSWindow,window === studio {
             inspector?.configuration.userContentController.removeScriptMessageHandler(forName:"desklive")
-            inspector=nil;studio=nil
+            stagedAudio.removeAll();inspector=nil;studio=nil
         }
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool { openStudio();return true }
     private func tick(){
         if studio==nil,settings["daily"] as? Bool==true,let d=settings["day"] as? Int,d<day,let idx=settings["index"] as? Int {
             var next=settings;next["index"]=(idx+day-d)%14;next["day"]=day
-            try? save(next); send(canvas,settings)
+            try? save(next); send(canvas,publicSettings)
         }
         if !paused { readIcons() }
     }

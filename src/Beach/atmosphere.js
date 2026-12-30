@@ -9,7 +9,7 @@ const curatedLooks=[
   ['Moonlit glade',3,'night',{lights:88,leaves:38}]
 ];
 function lookCode(){
-  const p=profile(),look={p,light:world.light,pet:world.pet,counts:{...counts[p]}};
+  const p=profile(),look={p,light:world.light,pet:false,counts:{...counts[p]}};
   if(theme===0)Object.assign(look,{ink,season,drift,layout:islands?1:rightBank?2:0});
   return 'DL1.'+btoa(JSON.stringify(look));
 }
@@ -37,7 +37,7 @@ function previewLook(v){
     wide=v.p===5;ink=!!v.ink;season=v.season||'plumeria';drift=v.drift||'match';
     rightBank=v.layout===2;islands=v.layout===1;
   }
-  world.light=v.light;world.pet=v.pet;
+  world.light=v.light;
   counts[v.p]={...defaults[v.p],...v.counts};
   syncControls();layout(true);draw(0);
   el('shareNote').textContent='Previewing '+el('themePick').value+'. Apply to keep this look.';
@@ -50,7 +50,7 @@ function installAtmosphere(){
   localDay=dayStamp();world=worldOptions({},localDay);
   for(const [name,index,light,values] of curatedLooks){
     const button=document.createElement('button');
-    button.textContent=name;button.onclick=()=>previewLook({p:index>=5?index+1:index,light,pet:true,counts:values});
+    button.textContent=name;button.onclick=()=>previewLook({p:index>=5?index+1:index,light,counts:values});
     el('curated').append(button);
   }
   el('makeCode').onclick=async()=>{
@@ -71,10 +71,6 @@ function installAtmosphere(){
     world.light=e.target.value;applyLight();
     if(theme===12)layout(true);
     draw(0);
-  };
-  el('cat').onchange=e=>{
-    world.pet=e.target.checked;
-    scene.cat=null;petRoute(scene,W,target,null);draw(0);
   };
   el('mix').oninput=e=>{
     world.volume=+e.target.value;el('mixLabel').textContent=world.volume?world.volume+'%':'Off';
@@ -111,9 +107,8 @@ function applyLight(){
   el('sunlit').style.opacity=String(day?(1-Math.max(warm,dark))*(theme===12&&world.light==='auto'?.28:.055):0);
 }
 function syncAtmosphere(){
-  el('lighting').value=world.light;el('cat').checked=world.pet;
+  el('lighting').value=world.light;
   el('mix').value=world.volume;el('mixLabel').textContent=world.volume?world.volume+'%':'Off';
-  el('petRole').textContent=petStories[theme]+'.';
   el('efficiency').value=world.performance;
   el('growth').hidden=![11,13].includes(theme);
   el('evolve').checked=theme===11?world.growRail:world.growZen;

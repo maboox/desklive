@@ -24,7 +24,7 @@ const fs=require('node:fs');
         items=cornerLayout(W);
         if(index>=5)items=[{x:18,y:24,w:65,h:74},...Array.from({length:6},(_,j)=>({x:W-260+(j%3)*86,y:23+Math.floor(j/3)*86,w:70,h:76}))];
 
-        applySettings({index,layout:1,view:0,widgets:[],world:{pet:index>=11}});
+        applySettings({index,layout:1,view:0,widgets:[]});
         if(index===8||index===10){
           items.push({x:W*.285,y:429,w:67,h:76},{x:W*.285+79,y:429,w:67,h:76});
           layout(true);
@@ -56,5 +56,13 @@ const fs=require('node:fs');
       el('scroll').scrollTop=0;draw(0);
     },posters);
     await take('scenes');
+    await page.evaluate(()=>{
+      panel.hidden=true;dock.hidden=true;resize();
+      const names=['Lanterns after rain.wav','باغ بارانی.wav','At the harbour.wav'];
+      const tracks=names.map((name,i)=>({name,id:String(i+1).repeat(32)}));
+      applySettings({index:12,layout:1,widgets:[{kind:'music',x:.5,y:.5,zoom:156,alignment:'left',tracks}]});
+      showFolders();draw(0);
+    });
+    await take('music');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

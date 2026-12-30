@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const file='src/Beach/index.html';
 let html=fs.readFileSync(file,'utf8');
 if(!html.includes('<!-- offline-assets -->'))throw Error('Use a clean checkout');
-for(const file of ['playgrounds.js','worlds.js','atmosphere.js']){
+for(const file of ['playgrounds.js','worlds.js','atmosphere.js','music.js']){
   html=html.replace('<script src="'+file+'"></script>',()=>'<script>'+fs.readFileSync('src/Beach/'+file,'utf8')+'</script>');
 }
 html=html.replace('const posters={};',()=> 'const posters='+JSON.stringify(require('./previews.cjs')())+';');

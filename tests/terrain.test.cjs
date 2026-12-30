@@ -513,7 +513,7 @@ test('Workshop shares visual preferences only, with bounded and versioned input'
     return {readLook,encode:(i,v)=>{theme=i;wide=v;return lookCode()}};`)();
   for(let n=0;n<15;n++){
     const code=run.encode(n===14?0:n,n===14),v=run.readLook(code);
-    assert.ok(v&&v.pet&&v.light==='auto');
+    assert.ok(v&&!v.pet&&v.light==='auto');
     for(const k of ['volume','photo','widgets','growRail','url','script','__proto__']){
       const bad=JSON.stringify({...v,[k]:'https://example.invalid'});
       assert.equal(run.readLook('DL1.'+btoa(bad)),null);
@@ -535,25 +535,32 @@ test('growth is opt-in and independent, auto lighting is local and performance r
     a.push(limitRate());world.performance='eco';a.push(limitRate());return a;`);
   assert.deepEqual(testLife(),[3,0,0,100,1,1,0,1,45,60,24]);
 });
+test('old looks remain readable with the companion disabled',()=>{
+  const read=new Function(lifeScript+';return {readLook,worldOptions,defaults}')();
+  const old=read.readLook('DL1.'+btoa(JSON.stringify({p:2,light:'auto',counts:read.defaults[2],pet:true})));
+  assert.equal(old.light,'auto');
+  assert.equal(read.worldOptions(old).pet,undefined);
+});
 
-test('cat travels in clear space, stays afloat and respects icon changes',()=>{
-  const simulate=new Function(lifeScript+objects+`;world.pet=true;
-    const w=1700,a={x:540,y:318,w:128,h:107};
-    return (id,view)=>{
-      theme=id;wide=view;const scene={theme:id},f=coastalField(w,[a],true);
-      petRoute(scene,w,f,null);const p=scene.cat;
-      if(!p||!p.lane.safe(p.x,p.y))return false;
-      const start=p.x,top=p.y;
-      for(let i=0;i<420;i++){
-        p.move(1/30);
-        if(!p.lane.safe(p.x,p.y))return false;
-      }
-      if(id!==6&&Math.hypot(p.x-start,p.y-top)<50)return false;
-      const newField=coastalField(w,[{x:p.x-30,y:p.y-35,w:60,h:70}],true);
-      const next={theme:id};
-      petRoute(next,w,newField,scene);
-      return next.cat&&next.cat.lane.safe(next.cat.x,next.cat.y);
-    }`)();
-  for(let id=0;id<=10;id++)assert.ok(simulate(id,false),'companion in scene '+id);
-  assert.ok(simulate(0,true),'archipelago route');
+const {playlistSettings,queueStep}=new Function(terrainScript+fs.readFileSync('src/Beach/music.js','utf8')+
+  ';return {playlistSettings,queueStep}')();
+test('audio settings strip paths, constrain volume and admit at most 100 unique track keys',()=>{
+  const id='a'.repeat(32),name='باران.wav';
+  const options=playlistSettings({kind:'music',loudness:401,first:'bogus',tracks:[
+    {id,name,path:'/not-saved'},{id,name:'Duplicate'},null,{id:'https://example.invalid/test.mp3'}]});
+  assert.deepEqual(options.tracks,[{id,name}]);
+  assert.equal(options.first,id);assert.equal(options.loudness,100);
+  const tracks=Array.from({length:105},(_,i)=>({id:String(i).padStart(32,'0'),name:'File'}));
+  assert.equal(playlistSettings({kind:'music',tracks}).tracks.length,100);
+  assert.deepEqual(playlistSettings({kind:'time',tracks}),{});
+});
+test('automatic playback observes repeat modes and shuffle walks the queue without duplicating',()=>{
+  const ids=['a','b','c'],history=[];
+  const step=(id,repeat='off',shuffle=false,dir=1,auto=true)=>queueStep(ids,id,dir,auto,shuffle,repeat,history,()=>.9);
+  assert.equal(step('c'),'');assert.equal(step('c','all'),'a');
+  assert.equal(step('a','one'),'a');assert.equal(step('a','one',false,1,false),'b');
+  assert.equal(step('a','off',true),'c');assert.equal(step('c','off',true),'b');
+  assert.equal(step('b','off',true),'');assert.equal(step('b','off',true,-1,false),'c');
+  assert.equal(queueStep(['z'],'z',1,true,true,'all',[]),'z');
+  assert.equal(queueStep([],'z',1,true,true,'all',[]),'');
 });

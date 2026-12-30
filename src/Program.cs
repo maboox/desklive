@@ -19,7 +19,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (!File.Exists(Page)) return 2;
-        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() ? 0 : 3;
+        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() && LocalMusic.Check() ? 0 : 3;
         if (Array.Exists(args, x => x == "--verify-latest")) return Updates.VerifyLatest().GetAwaiter().GetResult();
         ApplicationConfiguration.Initialize();
         string? installer;
@@ -58,6 +58,7 @@ internal static class Program
 
 internal sealed class Wallpaper : Form
 {
+    private readonly LocalMusic music;
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0,132,161) };
     private readonly NotifyIcon tray = new() { Text = "Desklive · Beach", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application };
     private readonly Timer timer = new() { Interval = 16 };
@@ -67,7 +68,7 @@ internal sealed class Wallpaper : Form
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
     private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
-        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true, JsonElement? world=null)
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true, JsonElement? world=null, System.Collections.Generic.Dictionary<string,string>? audioFiles=null)
     {
         public string type => "settings";
         public bool Valid() => view is 0 or 1 && index is >= 0 and <= 13 && (counts==null || counts.Length<=15) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
@@ -93,6 +94,7 @@ internal sealed class Wallpaper : Form
 
     internal Wallpaper(bool preview, Shell.Desktop initial)
     {
+        music=new LocalMusic(Send);
         this.preview = preview;desktop=initial;
         Text = "Desklive · Beach";
         BackColor = Color.FromArgb(0,132,161);
@@ -147,7 +149,7 @@ internal sealed class Wallpaper : Form
         FormClosed += (_,_) =>
         {
             stopping = true;
-            lifetime.Cancel();
+            music.Dispose();lifetime.Cancel();
             editor?.Close();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
         };
     }
@@ -197,6 +199,8 @@ internal sealed class Wallpaper : Form
                 var root = msg.RootElement;
                 switch (root.GetProperty("type").GetString())
                 {
+                    case "music":
+                        music.Handle(root,settings.audioFiles);break;
                     case "openArticle":
                         OpenArticle(root);break;
                     case "feed":
@@ -237,7 +241,7 @@ internal sealed class Wallpaper : Form
         foreach(var key in new System.Collections.Generic.List<string>(articles.Keys))
             if (!Array.Exists(settings.widgets,w=>OwnsFeed(w,key)))articles.Remove(key);
         tray.Text="Desklive · "+themes[settings.index];
-        Send(JsonSerializer.Serialize(settings));
+        Send(JsonSerializer.Serialize(settings with {audioFiles=null}));
     }
 
     private const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -327,12 +331,14 @@ internal sealed class Wallpaper : Form
     private bool Save(Settings value, bool automatic=false)
     {
         if (!value.Valid()) return false;
-        value=value with {day=Today};
+        value=value with {day=Today,audioFiles=music.Selection(value.widgets,settings.audioFiles)};
         bool changed=false;string? oldCommand=null;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
-            File.WriteAllText(settingsFile+".tmp",JsonSerializer.Serialize(value));
+            var data=JsonSerializer.SerializeToUtf8Bytes(value);
+            if(data.Length>1048576)throw new IOException("Settings exceed 1 MB. Try fewer tracks or widgets.");
+            File.WriteAllBytes(settingsFile+".tmp",data);
             if (!automatic && (value.startup || value.startup!=settings.startup))
             {
                 oldCommand=AtLoginCommand();
@@ -374,7 +380,7 @@ internal sealed class Wallpaper : Form
         };
         var view=new WebView2 { Dock=DockStyle.Fill,DefaultBackgroundColor=dialog.BackColor };
         dialog.Controls.Add(view);editor=dialog;
-        dialog.FormClosed+=(_,_)=>{editor=null;editorCore=null;};
+        dialog.FormClosed+=(_,_)=>{music.Cancel();editor=null;editorCore=null;};
         dialog.Show();
         try
         {
@@ -404,11 +410,15 @@ internal sealed class Wallpaper : Form
                             Array.Sort(names,StringComparer.CurrentCultureIgnoreCase);
                             core.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="fonts",names}));
                         }
-                        core.PostWebMessageAsJson(JsonSerializer.Serialize(settings));
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(settings with {audioFiles=null}));
                         if (lastLayout!=null) core.PostWebMessageAsJson(lastLayout);
                         break;
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
+                    case "pickSongs":
+                        var selection=music.Pick(dialog,settings.audioFiles);
+                        if (!dialog.IsDisposed&&!stopping)core.PostWebMessageAsJson(selection);
+                        break;
                     case "workshop":
                         var path=root.TryGetProperty("share",out var share) && share.ValueKind==JsonValueKind.True
                             ? "/new?template=workshop.yml" : "?q=is%3Aissue%20in%3Atitle%20Workshop";
