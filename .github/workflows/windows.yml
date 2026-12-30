@@ -10,12 +10,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: desklive-gallery-${{ github.ref }}
+  group: desklive-package-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   beach:
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Capture gallery')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -34,7 +33,7 @@ jobs:
 
   package:
     needs: beach
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main' || (!startsWith(github.event.head_commit.message, 'Release v') && !startsWith(github.event.head_commit.message, 'Capture gallery'))
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'Release v')
     uses: ./.github/workflows/package.yml
 
   release-check:
@@ -48,49 +47,3 @@ jobs:
     uses: ./.github/workflows/package.yml
     with:
       publish: true
-
-  gallery:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Capture gallery')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.56.1 jpeg-js@0.4.4 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
-      - run: node tools/prepare.cjs
-      - run: npx playwright install --with-deps chromium
-      - run: node tools/gallery.cjs --life
-      - name: Save only the eight synthetic desktop screenshots
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p docs/gallery
-          for name in desk-night koi-night beach-night city-night meadow-growth evolution scenes music; do
-            test "$(file -b --mime-type gallery/$name.jpg)" = image/jpeg
-            cp "gallery/$name.jpg" "docs/gallery/$name.jpg"
-            git add -- "docs/gallery/$name.jpg"
-          done
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Save the new Studio gallery with sample folders'
-          gh auth setup-git
-          git push origin HEAD:refs/heads/main
-
-  win-check:
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Capture gallery')
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          dotnet-version: '10.0.x'
-      - run: dotnet build src/Desklive.csproj -c Release

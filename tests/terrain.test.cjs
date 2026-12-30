@@ -574,3 +574,20 @@ test('custom daylight, independent sound, growth timing and FPS overrides',()=>{
     a.push(limitRate());rate=30;a.push(limitRate());return a;`);
   assert.deepEqual(check(),[2,'rain',1,30,24,45,30]);
 });
+
+test('calendar growth survives saves, caps at stage four and never persists a preview',()=>{
+  const simulate=new Function(lifeScript+`
+    theme=1;
+    localDay=100;
+    world=worldOptions({growth:{1:100,3:99,10:300,13:10},lamps:170},localDay);
+    growthPreview={theme:1,age:3};
+    const ages=[gardenAge(),gardenAge(3),world.lamps];
+    const raw=JSON.stringify(world);
+    growthPreview=null;
+    for(const d of [100,101,102,104,106,300]){
+      localDay=d;world=worldOptions(JSON.parse(raw),d);
+      ages.push(gardenAge());
+    }
+    return [ages,world.growth,worldOptions({lamps:0}).lamps];`);
+  assert.deepEqual(simulate(),[[3,0,100,0,0,1,2,3,3],{1:100,3:99},0]);
+});
