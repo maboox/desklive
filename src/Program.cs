@@ -19,7 +19,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (!File.Exists(Page)) return 2;
-        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() && LocalMusic.Check() && Wallpaper.CheckDisplays() ? 0 : 3;
+        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() && SystemMedia.Check() && Wallpaper.CheckDisplays() ? 0 : 3;
         if (Array.Exists(args, x => x == "--verify-latest")) return Updates.VerifyLatest().GetAwaiter().GetResult();
         ApplicationConfiguration.Initialize();
         string? installer;
@@ -58,7 +58,7 @@ internal static class Program
 
 internal sealed partial class Wallpaper : Form
 {
-    private readonly LocalMusic music;
+    private readonly SystemMedia music;
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0,132,161) };
     private readonly NotifyIcon tray = new() { Text = "Desklive · Beach", Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application };
     private readonly Timer timer = new() { Interval = 16 };
@@ -68,14 +68,14 @@ internal sealed partial class Wallpaper : Form
     private Shell.Desktop desktop;
     private readonly string settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Desklive","scene-v3.json");
     private sealed record Settings(int index, int style, int layout, JsonElement[] widgets, int view=0,
-        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true, JsonElement? world=null, System.Collections.Generic.Dictionary<string,string>? audioFiles=null)
+        JsonElement[]? counts=null, bool daily=false, bool startup=false, int day=0, string season="plumeria", string drift="match", string photo="", string penColor="#207da0", int penSize=5, bool rainbow=false, bool drawInk=true, JsonElement? world=null)
     {
         public string type => "settings";
         public bool Valid() => view is 0 or 1 && index is >= 0 and <= 13 && (counts==null || counts.Length<=15) && (string.IsNullOrEmpty(photo) || (photo.Length<350000 && photo.StartsWith("data:image/jpeg;base64,", StringComparison.Ordinal))) && style is 0 or 1 && layout is >= 0 and <= 2 &&
             widgets is { Length: <= 12 } && Array.TrueForAll(widgets,w => w.ValueKind == JsonValueKind.Object);
     }
     private Settings settings = new(0,0,2,[]);
-    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map","City","Desk","Ink Parade","Ball Pit","Lantern Run","Koi Garden","Miniature Railway","Rainy Window","Zen Garden"];
+    private readonly string[] themes = ["Beach","Meadow","Ocean","Forest","Old Map","City","Desk","Ink Parade","Ball Pit","Lantern Run","Koi Garden"];
     private readonly ToolStripMenuItem themeMenu = new("Theme");
     private readonly ToolStripMenuItem viewMenu = new("Beach view");
     private readonly ToolStripMenuItem styleMenu = new("Beach water");
@@ -94,7 +94,7 @@ internal sealed partial class Wallpaper : Form
 
     internal Wallpaper(bool preview, Shell.Desktop initial)
     {
-        music=new LocalMusic(Send);
+        music=new SystemMedia(Send);
         this.preview = preview;desktop=initial;
         Text = "Desklive · Beach";
         BackColor = Color.FromArgb(0,132,161);
@@ -200,7 +200,7 @@ internal sealed partial class Wallpaper : Form
                 switch (root.GetProperty("type").GetString())
                 {
                     case "music":
-                        music.Handle(root,settings.audioFiles);break;
+                        music.Handle(root);break;
                     case "openArticle":
                         OpenArticle(root);break;
                     case "feed":
@@ -241,7 +241,9 @@ internal sealed partial class Wallpaper : Form
         foreach(var key in new System.Collections.Generic.List<string>(articles.Keys))
             if (!Array.Exists(settings.widgets,w=>OwnsFeed(w,key)))articles.Remove(key);
         tray.Text="Desklive · "+themes[settings.index];
-        Send(JsonSerializer.Serialize(settings with {audioFiles=null}));
+        Send(JsonSerializer.Serialize(settings));
+        if(ready)music.Observe(Array.Exists(settings.widgets,w=>w.TryGetProperty("kind",out var k)
+            && k.ValueKind==JsonValueKind.String && k.ValueEquals("music")));
         SyncDisplays(true);
     }
 
@@ -280,8 +282,9 @@ internal sealed partial class Wallpaper : Form
     private static Settings Advance(Settings value)
     {
         int now=Today;
-        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%14 : 0;
-        return value with { day=now, index=(value.index+n)%14 };
+        if(value.index>10)value=value with {index=1,day=now};
+        int n=value.daily && value.day>0 && now>value.day ? (now-value.day)%11 : 0;
+        return value with { day=now, index=(value.index+n)%11 };
     }
 
     private readonly System.Collections.Generic.Dictionary<string,Headlines.Packet> articles=new();
@@ -332,7 +335,7 @@ internal sealed partial class Wallpaper : Form
     private bool Save(Settings value, bool automatic=false)
     {
         if (!value.Valid()) return false;
-        value=value with {day=Today,audioFiles=music.Selection(value.widgets,settings.audioFiles)};
+        value=value with {day=Today};
         bool changed=false;string? oldCommand=null;
         try
         {
@@ -381,7 +384,7 @@ internal sealed partial class Wallpaper : Form
         };
         var view=new WebView2 { Dock=DockStyle.Fill,DefaultBackgroundColor=dialog.BackColor };
         dialog.Controls.Add(view);editor=dialog;
-        dialog.FormClosed+=(_,_)=>{music.Cancel();editor=null;editorCore=null;};
+        dialog.FormClosed+=(_,_)=>{editor=null;editorCore=null;};
         dialog.Show();
         try
         {
@@ -411,28 +414,12 @@ internal sealed partial class Wallpaper : Form
                             Array.Sort(names,StringComparer.CurrentCultureIgnoreCase);
                             core.PostWebMessageAsJson(JsonSerializer.Serialize(new {type="fonts",names}));
                         }
-                        core.PostWebMessageAsJson(JsonSerializer.Serialize(settings with {audioFiles=null}));
+                        core.PostWebMessageAsJson(JsonSerializer.Serialize(settings));
                         if (lastLayout!=null) core.PostWebMessageAsJson(lastLayout);
                         if(displayInfo.Length>0)core.PostWebMessageAsJson(displayInfo);
                         break;
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
-                    case "pickSongs":
-                        // Return from WebView2's callback before opening a modal file dialog.
-                        dialog.BeginInvoke((Action)(()=>{
-                            if(stopping || dialog.IsDisposed || editorCore!=core)return;
-                            try
-                            {
-                                var selection=music.Pick(dialog,settings.audioFiles);
-                                if(!stopping&&!dialog.IsDisposed)core.PostWebMessageAsJson(selection);
-                            }
-                            catch(Exception ex) when(ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-                            {
-                                if(!stopping&&!dialog.IsDisposed)
-                                    MessageBox.Show(dialog,"Could not open the selected audio. Choose a local file and try again.","Desklive");
-                            }
-                        }));
-                        break;
                     case "workshop":
                         var path=root.TryGetProperty("share",out var share) && share.ValueKind==JsonValueKind.True
                             ? "/new?template=workshop.yml" : "?q=is%3Aissue%20in%3Atitle%20Workshop";
@@ -537,10 +524,10 @@ internal sealed partial class Wallpaper : Form
             {
                 if(down&&!pressed){
                     pointerScreen=area;dragOrigin=point;pointerDownAt=now;
-                    inkStart=(index is 12 or 13 || index==7 && settings.drawInk) && !pause.Checked ? point : null;
+                    inkStart=(index==7 && settings.drawInk) && !pause.Checked ? point : null;
                     inStroke=false;lastInk=point;
                 }
-                if(inkStart is Point origin && point!=lastInk && (index is 12 or 13 || index==7 && settings.drawInk) &&
+                if(inkStart is Point origin && point!=lastInk && (index==7 && settings.drawInk) &&
                     (inStroke || Math.Abs(origin.X-point.X)>4 || Math.Abs(origin.Y-point.Y)>4))
                 {
                     Deliver(JsonSerializer.Serialize(new {type="ink",begin=!inStroke,

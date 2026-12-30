@@ -1021,7 +1021,7 @@ function gravelBed(c,w,canvas){
 
 function koiGarden(c,w,icons,canvas,scale=1,prior){
   const blooms=[];
-  const r=seed(29637),pads=[],koi=[],food=[],rings=[],state={pads,koi,food,rings,eaten:0,advance,show,tap};
+  const r=seed(29637),pads=[],koi=[],food=[],rings=[],state={blooms,pads,koi,food,rings,eaten:0,advance,show,tap};
   if(!prior)gravelBed(c,w,canvas);
   for(const o of groupsOf(icons,37))pads.push(porcelainPad(o,pads.length,canvas,scale));
   const open=(x,y,k=0)=>x>=k&&x<=w-k&&y>=k&&y<=1000-k&&pads.every(o=>{
@@ -1032,7 +1032,7 @@ function koiGarden(c,w,icons,canvas,scale=1,prior){
     if(!canvas)return;
     const P=2*s+19,k=Math.min(3,Math.max(scale,1.66)),tex=canvas(Math.ceil(P*2*k),Math.ceil(P*2*k));
     const c=tex.getContext('2d');c.scale(k,k);c.translate(P-x,P-y);
-    blooms.push({x,y,tex,P,phase:.008*x+.012*y});
+    blooms.push({x,y,tex,P,bloom,phase:.008*x+.012*y});
     c.save();c.translate(x,y);c.rotate(r()*TAU);
     haze(c,4,10,s*1.35,s*1.3,'#021d32d7');
     const tint=Math.floor(r()*3),hues=[
@@ -1103,6 +1103,13 @@ function koiGarden(c,w,icons,canvas,scale=1,prior){
       if(!open(x,y,70*size)||koi.some(b=>Math.hypot(b.x-x,b.y-y)<135))continue;
       koi.push({x,y,size,id,swim:r()*TAU,a:r()*TAU,ph:r()*TAU,beat:3.3+r()*1.4,variant:id%5,speed:42});break;
     }
+  }
+  // The koi keep their starting positions while new lilies appear along the banks.
+  const age=typeof gardenAge==='function'?gardenAge():0,margin=seed(871);
+  for(let i=0;i<age*5;i++){
+    const x=(i%2?.91:.09)*w+(margin()-.5)*w*.12,y=175+margin()*650;
+    if(!open(x,y,82)||blooms.some(b=>Math.hypot(b.x-x,b.y-y)<78))continue;
+    lily(x+35,y+21,28,false);lily(x-18,y+28,22,false);lily(x,y,38,true);
   }
   function tap(x,y){
     if(!open(x,y))return false;

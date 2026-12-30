@@ -6,7 +6,6 @@ const focus={
   ocean:[.08,.12,.65],forest:[.07,.1,.69],map:[.07,.18,.7],
   city:[.105,.18,.47],desk:[.14,.02,.7],ink:[.29,.21,.37],
   balls:[.26,.265,.36],maze:[.245,.24,.39],pond:[.28,.32,.49],
-  railway:[.477,.535,.443],rain:[.258,.14,.809],zen:[.175,.183,.66]
 };
 module.exports=function previews(folder='docs/gallery'){
   const output={};

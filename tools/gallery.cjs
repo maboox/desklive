@@ -18,13 +18,16 @@ const fs=require('node:fs');
       await page.screenshot({timeout:120000,path:'gallery/'+name+'.jpg',type:'jpeg',quality:90});
       if(errors.length)throw Error(errors.join('\n'));
     };
-    for(const [name,index] of [['meadow',1],['city',5],['ink',7],['balls',8],['maze',9],['pond',10],['railway',11],['rain',12],['zen',13]]){
-      if(process.argv.includes('--life')&&index<11)continue;
+    await page.addStyleTag({content:'* { transition:none !important }'});
+    const night=[['desk-night',6],['koi-night',10],['beach-night',0],['city-night',5],['meadow-growth',1]];
+    for(const [name,index] of (process.argv.includes('--life')?night:[['meadow',1],['city',5],['ink',7],['balls',8],['maze',9],['pond',10]])){
+
       await page.evaluate(({index,name})=>{
         items=cornerLayout(W);
         if(index>=5)items=[{x:18,y:24,w:65,h:74},...Array.from({length:6},(_,j)=>({x:W-260+(j%3)*86,y:23+Math.floor(j/3)*86,w:70,h:76}))];
 
-        applySettings({index,layout:1,view:0,widgets:[]});
+        applySettings({index,layout:index===0?2:1,view:0,widgets:[],
+          world:{light:name.endsWith('-night')?'night':'original',growth:name==='meadow-growth'?{1:dayStamp()-6}:{}}});
         if(index===8||index===10){
           items.push({x:W*.285,y:429,w:67,h:76},{x:W*.285+79,y:429,w:67,h:76});
           layout(true);
@@ -56,12 +59,22 @@ const fs=require('node:fs');
       el('scroll').scrollTop=0;draw(0);
     },posters);
     await take('scenes');
+    await page.evaluate(()=>{choose(1);setTab('air');el('scroll').scrollTop=0;draw(0)});
+    await take('evolution');
+    await page.addInitScript(()=>{
+      window.chrome=window.chrome||{};
+      window.chrome.webview=Object.assign(new EventTarget(),{postMessage:m=>window.notice=m});
+    });
+    await page.goto(pathToFileURL('src/Beach/index.html').href+'?desktop=1');
+    await page.waitForFunction(()=>window.notice?.type==='ready');
+    await page.addStyleTag({content:'* { transition:none !important }'});
     await page.evaluate(()=>{
-      panel.hidden=true;dock.hidden=true;resize();
-      const names=['Lanterns after rain.wav','باغ بارانی.wav','At the harbour.wav'];
-      const tracks=names.map((name,i)=>({name,id:String(i+1).repeat(32)}));
-      applySettings({index:12,layout:1,widgets:[{kind:'music',x:.5,y:.5,zoom:156,alignment:'left',tracks}]});
-      showFolders();draw(0);
+      stop();paused=true;
+      items=cornerLayout(W);
+      applySettings({index:10,layout:1,world:{light:'night'},widgets:[{kind:'music',x:.5,y:.5,zoom:156,alignment:'left'}]});
+      music.receive({type:'systemPlayback',source:'Media Player',state:'playing',title:'Tide pools',artist:'Desklive · Sample session',
+        generation:1,position:74,duration:216,controls:{play:true,prev:true,next:true,shuffle:true,repeat:true,seek:true}});
+      draw(0);
     });
     await take('music');
   }finally{await browser.close()}

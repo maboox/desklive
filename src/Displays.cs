@@ -21,17 +21,17 @@ internal sealed partial class Wallpaper
         if(world is not JsonElement w || w.ValueKind!=JsonValueKind.Object ||
            !w.TryGetProperty("multi",out var on) || on.ValueKind!=JsonValueKind.True)return -2;
         if(w.TryGetProperty("monitors",out var map)&&map.ValueKind==JsonValueKind.Array&&slot<map.GetArrayLength()&&
-           map[slot].ValueKind==JsonValueKind.Number&&map[slot].TryGetInt32(out int n)&&(n==-2||n>=0&&n<=13))return n;
+           map[slot].ValueKind==JsonValueKind.Number&&map[slot].TryGetInt32(out int n)&&(n==-2||n>=0&&n<=10))return n;
         return fallback;
     }
     internal static bool CheckDisplays()
     {
-        using var sample=JsonDocument.Parse("""{"multi":true,"monitors":[-1,13,-2,99]}""");
+        using var sample=JsonDocument.Parse("""{"multi":true,"monitors":[-1,10,-2,99]}""");
         var w=sample.RootElement;
         var left=new Rectangle(-1600,-80,1600,900);
         var icons=Shell.Normalize([new System.Windows.Rect(-800,370,80,90),new System.Windows.Rect(30,40,50,50)],left);
         return icons.Length==1 && icons[0].SequenceEqual(new double[]{.5,.5,.05,.1}) &&
-            DisplayScene(null,0,9)==-2 && DisplayScene(w,0,9)==9 && DisplayScene(w,1,9)==13 &&
+            DisplayScene(null,0,9)==-2 && DisplayScene(w,0,9)==9 && DisplayScene(w,1,9)==10 &&
             DisplayScene(w,2,9)==-2 && DisplayScene(w,3,9)==9 && DisplayScene(w,4,9)==9;
     }
     private void CloseOutputs()
@@ -71,7 +71,7 @@ internal sealed partial class Wallpaper
             }
             if(surface==null)continue;
             if(adding||apply)
-                surface.Configure(choice,JsonSerializer.Serialize(settings with {index=choice,widgets=[],photo="",audioFiles=null}));
+                surface.Configure(choice,JsonSerializer.Serialize(settings with {index=choice,widgets=[],photo=""}));
             if(adding){
                 surface.SetState(pause.Checked,eco.Checked);
                 surface.Show();

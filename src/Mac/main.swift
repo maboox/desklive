@@ -190,7 +190,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         for (i,s) in orderedScreens().enumerated() where multi {
             let choice=i<choices.count ? choices[i] : -1
             if choice == -2 {continue}
-            let idx=(0...13).contains(choice) ? choice : (settings["index"] as? Int ?? 0)
+            let idx=(0...10).contains(choice) ? choice : (settings["index"] as? Int ?? 0)
             let area=desktopArea(s.frame,first.frame.maxY)
             if !rebuild,let j=previous.firstIndex(where:{$0.area==area}){
                 let found=previous.remove(at:j)
@@ -362,14 +362,14 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 const rendered = gl ? gl.getError() === 0 && !!scene.mesh :
                     ctx.getImageData(art.width>>1,art.height>>1,1,1).data[3] === 255;
                 if(!rendered || scene.koi.length===0 || scene.pads.length!==1) return "failed";
-                for(const index of [11,12,13]){
-                    window.deskliveReceive({type:'settings',index,layout:1,widgets:[],world:{light:'auto'}});
+                for(const index of [1,3,6]){
+                    window.deskliveReceive({type:'settings',index,layout:1,widgets:[],world:{light:'night'}});
                     window.deskliveReceive({type:'tap',x:.51,y:.44});
                     draw(.04);
-                    if(theme!==index || world.light!=="auto" || !underlay || gl && gl.getError()) return "failed";
+                    if(theme!==index || world.light!=="night" || el("lamps").hidden || gl && gl.getError()) return "failed";
                 }
                 const id='a'.repeat(32);
-                window.deskliveReceive({type:'settings',index:13,layout:1,
+                window.deskliveReceive({type:'settings',index:6,layout:1,
                     widgets:[{kind:'music',tracks:[{id,name:'باران.wav'}]}]});
                 window.deskliveReceive({type:'playback',id,state:'paused',duration:90,position:15});
                 if(document.querySelector('.musicFace .trackName')?.textContent!=='باران' ||
@@ -380,7 +380,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                     switch result {
                     case .success(let value):
                         guard let mode=value as? String,["WebGL 2","Canvas 2D"].contains(mode) else {print("Mac scene failed");exit(4)}
-                        print("Verified WKWebView desktop, koi, Railway, Rain, Zen, music widget and synthetic icon layout via "+mode)
+                        print("Verified WKWebView desktop, koi, night lighting in Meadow, Forest, Desk, music widget and synthetic icon layout via "+mode)
                         exit(0)
                     case .failure(let err):print(err.localizedDescription);exit(5)
                     }
@@ -396,7 +396,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         case "pickSongs" where editing: pickSongs(web)
         case "music" where web===canvas: musicCommand(data)
         case "settings" where editing:
-            guard let idx=data["index"] as? Int,(0...13).contains(idx),let widgets=data["widgets"] as? [Message],widgets.count<=12 else {return}
+            guard let idx=data["index"] as? Int,(0...10).contains(idx),let widgets=data["widgets"] as? [Message],widgets.count<=12 else {return}
             do {
                 let on=(data["startup"] as? Bool)==true
                 if on != (SMAppService.mainApp.status == .enabled) {
@@ -445,7 +445,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool { openStudio();return true }
     private func tick(){
         if studio==nil,settings["daily"] as? Bool==true,let d=settings["day"] as? Int,d<day,let idx=settings["index"] as? Int {
-            var next=settings;next["index"]=(idx+day-d)%14;next["day"]=day
+            var next=settings;next["index"]=(idx+day-d)%11;next["day"]=day
             try? save(next); send(canvas,publicSettings);syncScreens()
         }
         if !paused { readIcons() }
@@ -482,7 +482,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if e.type == .leftMouseUp {
             if !drawing && distance<5 && desktopPoint(p) {send(target,["type":"tap","x":x,"y":y])}
             start=nil;startView=nil
-        } else if !paused,[7,12,13].contains(idx) && distance>4 && e.timestamp-lastMove>0.012 {
+        } else if !paused,idx==7 && distance>4 && e.timestamp-lastMove>0.012 {
             lastMove=e.timestamp
             send(target,["type":"ink","x":x,"y":y,"begin":!drawing,
                          "sx":(origin.x-area.minX)/area.width,"sy":(origin.y-area.minY)/area.height])
@@ -491,6 +491,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     func applicationDidFinishLaunching(_ notification:Notification) {
         if !testing,let data=try? Data(contentsOf:profile), let cfg=try? JSONSerialization.jsonObject(with:data) as? Message { settings=cfg }
+        if (settings["index"] as? Int ?? 0)>10 {settings["index"]=1}
         item=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
         item.button?.image=NSImage(systemSymbolName:"water.waves",accessibilityDescription:"Desklive")
         if item.button?.image==nil {item.button?.title="D"}

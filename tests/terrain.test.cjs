@@ -496,25 +496,14 @@ test('actual painted radii stay separated through impacts, flight and successive
 });
 
 const lifeScript=terrainScript+'\n'+fs.readFileSync('src/Beach/worlds.js','utf8')+'\n'+fs.readFileSync('src/Beach/atmosphere.js','utf8');
-test('the railway has a continuous, constant-distance circuit on wide and portrait screens',()=>{
-  const circuit=new Function(lifeScript+';return alpineTrack')();
-  for(const w of [570,1778,3170]){
-    const rail=circuit(w);
-    for(let s=-149;s<rail.length;s+=7){
-      const p=rail.at(s),q=rail.at(s+1);
-      assert.ok(Math.abs(Math.hypot(p.x-q.x,p.y-q.y)-1)<.01);
-      assert.ok(p.x>0&&p.x<w&&p.y>0&&p.y<1000);
-    }
-  }
-});
 test('Workshop shares visual preferences only, with bounded and versioned input',()=>{
   const run=new Function(lifeScript+`;let islands=false,season='sakura',drift='match',widgets=[{memo:'private'}];
-    world=worldOptions({pet:true,light:'auto',volume:61,growRail:true},200);
+    world=worldOptions({pet:true,light:'auto',volume:61,growth:{1:20}},200);
     return {readLook,encode:(i,v)=>{theme=i;wide=v;return lookCode()}};`)();
-  for(let n=0;n<15;n++){
-    const code=run.encode(n===14?0:n,n===14),v=run.readLook(code);
+  for(let n=0;n<12;n++){
+    const code=run.encode(n===11?0:n,n===11),v=run.readLook(code);
     assert.ok(v&&!v.pet&&v.light==='auto');
-    for(const k of ['volume','photo','widgets','growRail','url','script','__proto__']){
+    for(const k of ['volume','photo','widgets','growth','url','script','__proto__']){
       const bad=JSON.stringify({...v,[k]:'https://example.invalid'});
       assert.equal(run.readLook('DL1.'+btoa(bad)),null);
     }
@@ -526,9 +515,9 @@ test('Workshop shares visual preferences only, with bounded and versioned input'
 });
 test('growth is opt-in and independent, auto lighting is local and performance recovers',()=>{
   const testLife=new Function(lifeScript+`;let rate=60,panel={hidden:true};
-    world=worldOptions({growRail:true,railwaySince:20,zenSince:24,volume:305},26);localDay=26;
-    const a=[gardenAge(11),gardenAge(13),gardenAge(0),world.volume];world.growZen=true;
-    a.push(gardenAge(13),lightAt('auto',0)[1],lightAt('auto',12)[1],lightAt('auto',18)[0]);
+    world=worldOptions({growth:{1:20,10:33,3:-1},volume:305},26);localDay=26;
+    const a=[gardenAge(1),gardenAge(10),gardenAge(0),world.volume];world.growth[10]=24;
+    a.push(gardenAge(10),lightAt('auto',0)[1],lightAt('auto',12)[1],lightAt('auto',18)[0]);
     for(let j=0;j<90;j++)recordFrame(40);
     a.push(limitRate());
     for(let j=0;j<800;j++)recordFrame(1000/limitRate());
@@ -569,7 +558,7 @@ test('display choices are opt-in, bounded and do not enter Workshop codes',()=>{
   const run=new Function(lifeScript+`;let islands=false,season='plumeria',drift='match';
     world=worldOptions({multi:true,monitors:[3,-1,-2,99,-3,null,1.3,13],fpsCap:45,bed:'sea',dusk:21,stageDays:7});
     theme=1;return {world,worldOptions,cleanShelf,code:lookCode()}`)();
-  assert.deepEqual(run.world.monitors,[3,-1,-2,-1,-1,-1,-1,13]);
+  assert.deepEqual(run.world.monitors,[3,-1,-2,-1,-1,-1,-1,-1]);
   assert.equal(run.worldOptions().multi,false);
   const look=JSON.parse(atob(run.code.slice(4)));
   for(const key of ['monitors','multi','bed','stageDays','dusk','shelf','fpsCap'])assert.ok(!(key in look));
@@ -578,8 +567,8 @@ test('display choices are opt-in, bounded and do not enter Workshop codes',()=>{
 });
 test('custom daylight, independent sound, growth timing and FPS overrides',()=>{
   const check=new Function(lifeScript+`;let rate=60,panel={hidden:true};
-    world=worldOptions({growZen:true,zenSince:50,stageDays:7,light:'auto',dawn:8,dusk:20,fpsCap:30,bed:'rain'},65);
-    localDay=65;theme=13;
+    world=worldOptions({growth:{10:50},stageDays:7,light:'auto',dawn:8,dusk:20,fpsCap:30,bed:'rain'},65);
+    localDay=65;theme=10;
     const a=[gardenAge(),soundKey(),lightAt(world.light,8,world.dawn,world.dusk)[0],limitRate()];
     world.performance='eco';a.push(limitRate());world.performance='full';world.fpsCap=45;
     a.push(limitRate());rate=30;a.push(limitRate());return a;`);

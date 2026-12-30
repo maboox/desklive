@@ -2,9 +2,9 @@
 const community='https://github.com/maboox/desklive/issues';
 const workshopLinks=[community+'?q=is%3Aissue%20in%3Atitle%20Workshop',community+'/new?template=workshop.yml'];
 const curatedLooks=[
-  ['Alpine express',11,'sunset',{wagons:5,pines:79,cabins:14,speed:122}],
-  ['Midnight drizzle',12,'original',{dew:64,rain:32}],
-  ['Autumn hush',13,'day',{ridges:9,leaves:10,maples:3}],
+  ['Quiet pond',10,'night',{koi:9,lotus:7}],
+  ['City lights',5,'night',{cars:160,parks:14}],
+  ['Wildflower field',1,'sunset',{flowers:95,trees:21}],
   ['After the tide',0,'auto',{rocks:46,fish:8,petals:66}],
   ['Moonlit glade',3,'night',{lights:88,leaves:38}]
 ];
@@ -107,7 +107,7 @@ function lifeControls(){
   el('bed').onchange=e=>{world.bed=e.target.value;el('soundName').textContent=soundNames[soundKey()];syncAudio(true)};
   el('fpsCap').onchange=e=>{world.fpsCap=+e.target.value;resetPacing()};
   el('stageDays').onchange=e=>{
-    world.stageDays=+e.target.value;syncAtmosphere();layout(true);draw(0);
+    growthPreview=null;world.stageDays=+e.target.value;syncAtmosphere();layout(true);draw(0);
   };
 }
 
@@ -134,7 +134,7 @@ function installAtmosphere(){
   el('browseLooks').onclick=()=>openWorkshop(0);el('sendLook').onclick=()=>openWorkshop(1);
   el('lighting').onchange=e=>{
     world.light=e.target.value;applyLight();
-    if(theme===12)layout(true);
+
     draw(0);
   };
   el('mix').oninput=e=>{
@@ -142,21 +142,31 @@ function installAtmosphere(){
     syncAudio(true);
   };
   el('efficiency').onchange=e=>{world.performance=e.target.value;resetPacing()};
+  el('intensity').oninput=e=>{world.lamps=+e.target.value;applyLight();draw(0)};
+  const updateGarden=preview=>{
+    growthPreview=preview;localDay=dayStamp();
+    syncAtmosphere();layout(true);draw(0);
+  };
+  for(const b of el('habitats').children)b.onclick=()=>choose(+b.dataset.habitat);
+  Array.from(el('samples').children).forEach((b,age)=>{
+    b.onclick=()=>updateGarden({theme,age});
+    b.title='Preview stage '+(age+1);
+  });
+  el('nowStage').onclick=()=>updateGarden(null);
   el('evolve').onchange=e=>{
-    const rail=theme===11;
-    world[rail?'growRail':'growZen']=e.target.checked;
-    if(e.target.checked)world[rail?'railwaySince':'zenSince']=dayStamp();
-    syncAtmosphere();layout(true);draw(0);
+    if(e.target.checked)world.growth[theme]=dayStamp();
+    else delete world.growth[theme];
+    updateGarden(null);
   };
-  el('sprout').onclick=()=>{
-    world[theme===11?'railwaySince':'zenSince']=dayStamp();
-    syncAtmosphere();layout(true);draw(0);
-  };
+  el('sprout').onclick=()=>{world.growth[theme]=dayStamp();updateGarden(null)};
   setInterval(()=>{
-    applyLight();
-    const before=gardenAge();
-    localDay=dayStamp();
-    if(scene&&before!==gardenAge()){syncAtmosphere();layout(true);draw(0)}
+    const light=lightLevel,before=gardenAge(),date=localDay;
+    localDay=dayStamp();applyLight();
+    if(scene&&date!==localDay){
+      syncAtmosphere();
+      if(before!==gardenAge()){layout(true);draw(0);return}
+    }
+    if(scene&&light!==lightLevel)draw(0);
   },30000);
   if(!native)document.addEventListener('pointerdown',()=>{if(world.volume&&synth?.state!=='running')syncAudio(true)});
 }
@@ -171,13 +181,16 @@ function applyLight(){
     sky.firstElementChild.style.left=h*100/24+'%';
     el('clockNote').textContent='Local time · '+now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   }
-  lightLevel=dark+warm*.36;
+  lightLevel=clamp(dark+warm*.4)*world.lamps/100;
+  el('intensity').value=world.lamps;el('lampValue').textContent=world.lamps+'%';
+  el('lampRow').hidden=['original','day'].includes(world.light);
+  el('lamps').style.opacity=String(lightLevel);
   const node=el('tint');
-  node.style.opacity=String(dark*(theme===12?.34:.61));
+  node.style.opacity=String(dark*.63);
   node.style.background='linear-gradient(147deg,#1d346a,#101942 58%,#070d26)';
   el('golden').style.opacity=String(warm*.51);
   const day=world.light==='auto'||world.light==='day';
-  el('sunlit').style.opacity=String(day?(1-Math.max(warm,dark))*(theme===12&&world.light==='auto'?.28:.055):0);
+  el('sunlit').style.opacity=String(day?(1-Math.max(warm,dark))*.055:0);
 }
 function syncAtmosphere(){
   displayControls();shelfControls();
@@ -185,18 +198,20 @@ function syncAtmosphere(){
   el('lighting').value=world.light;
   el('mix').value=world.volume;el('mixLabel').textContent=world.volume?world.volume+'%':'Off';
   el('efficiency').value=world.performance;
-  el('growth').hidden=![11,13].includes(theme);
-  el('growthTip').hidden=!el('growth').hidden;
-  el('evolve').checked=theme===11?world.growRail:world.growZen;
-  el('sprout').disabled=!el('evolve').checked;
-  el('stageDays').disabled=!el('evolve').checked;
-  const age=gardenAge(),since=theme===11?world.railwaySince:world.zenSince;
-  const remaining=since+world.stageDays*(age+1)-localDay;
-  el('stages').hidden=!el('evolve').checked;
+  const available=!!habitats[theme],since=world.growth[theme];
+  el('growth').hidden=!available;
+  el('growthTip').textContent=available?habitats[theme]+' Click a stage to preview it.':
+    'Pick a living scene to grow it over several days. Each scene keeps its own progress.';
+  for(const b of el('habitats').children)b.setAttribute('aria-pressed',String(theme===+b.dataset.habitat));
+  el('evolve').checked=!!since;
+  el('sprout').disabled=el('stageDays').disabled=!since;
+  const age=gardenAge(),remaining=since+world.stageDays*(age+1)-localDay;
+  el('nowStage').hidden=!growthPreview;
+  Array.from(el('samples').children).forEach((n,i)=>n.setAttribute('aria-pressed',String(i===age)));
   Array.from(el('stages').children).forEach((n,i)=>n.classList.toggle('grown',i<=age));
-  el('growthStage').textContent=el('evolve').checked?
-    'Stage '+(age+1)+' of 4. '+(age===3?'Fully grown.':remaining===1?'Next stage tomorrow.':'Next stage in '+remaining+' days.'):
-    (theme===11?'Add chalets and wildflowers':'Add blossoms around the moss')+' as local days pass.';
+  el('growthStage').textContent=growthPreview?'Preview · stage '+(age+1)+' of 4. Your progress stays unchanged.':
+    since?'Stage '+(age+1)+' of 4. '+(age===3?'Fully grown.':remaining===1?'Next stage tomorrow.':'Next stage in '+remaining+' days.'):
+    'Growth is off. Enable it and press Apply to start at stage 1.';
   el('soundName').textContent=soundNames[soundKey()];
   resetPacing();applyLight();syncAudio();
 }
@@ -230,7 +245,7 @@ function recordFrame(ms){
 // noise table. Stop the context when silent, never load audio over the network.
 const soundNames={sea:'Rolling surf',wind:'Leaves in the wind',paper:'Quiet room',town:'Distant traffic',
   pool:'Brook',rail:'Wheels on rails',rain:'Rain on glass',zen:'Bamboo in the breeze'};
-function soundKey(){return world.bed!=='auto'?world.bed:['sea','wind','sea','wind','paper','town','paper','paper','paper','wind','pool','rail','rain','zen'][theme]}
+function soundKey(){return world.bed!=='auto'?world.bed:['sea','wind','sea','wind','paper','town','paper','paper','paper','wind','pool'][theme]}
 let synth,master,mixKey,buffer,quietTimer,pulseTimer,voices=[];
 function hushAudio(){
   clearInterval(pulseTimer);clearTimeout(quietTimer);mixKey=null;

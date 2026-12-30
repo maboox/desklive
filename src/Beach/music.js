@@ -1,5 +1,4 @@
-// The studio knows opaque track keys and display names. Only the native
-// file picker can add a local path to either desktop player's allowlist.
+// Windows mirrors system playback. The Mac app and demo use local audio.
 function playlistSettings(input){
   if(input.kind!=='music')return {};
   const tracks=[],used=new Set();
@@ -34,6 +33,8 @@ function queueStep(ids,current,step,automatic,shuffle,repeat,history,random=Math
   return ids[(i+step+ids.length)%ids.length];
 }
 function createMusic(){
+  const system=!!native&&!mac;
+  let status={state:'idle'},cover='';
   let current='',state='idle',duration=0,position=0,volume=65,shuffle=false,repeat='off',lastConfig=null;
   let audio=null,objectURL='';
   let queue=[],history=[];
@@ -64,9 +65,44 @@ function createMusic(){
       '<div class="transport">'+button('shuffle','Shuffle')+button('prev','Previous track')+button('play','Play')+button('next','Next track')+button('repeat','Repeat')+
       '<div class="gain">'+button('sound','Mute')+'<button class="musicMeter" data-action="gain" aria-label="Volume"><i></i></button></div></div>';
     pane.querySelector('.trackName').style.fontSize=o.typeScale/100*1.14+'em';
+    if(system){
+      pane.querySelector('.gain').remove();
+      const by=document.createElement('div');by.className='trackArtist';by.dir='auto';
+      pane.querySelector('.metadata').append(by);
+    }
     node.append(pane);updateFace(pane,o);
   }
   function updateFace(pane,o){
+    if(system){
+      const find=q=>pane.querySelector(q),btn=k=>find('[data-action="'+k+'"]');
+      const set=(q,v)=>{if(find(q).textContent!==v)find(q).textContent=v};
+      const {state,source,title,artist,controls,position,duration,shuffle,repeat}=status;
+      const playing=state==='playing',live=playing||state==='paused';
+      const name=live?title||source||'Media':editor?'Windows media':state==='unavailable'?'Media unavailable':'Waiting for playback';
+      set('.trackLabel',live?(playing?'PLAYING':'PAUSED')+(source?'   ·   '+source:''):'NOW PLAYING');
+      set('.trackName',name);find('.trackName').title=name;
+      set('.trackArtist',live?artist||'':editor?'Connected after Apply':'Start a compatible player');
+      const disc=find('.disc');
+      if(cover&&live){
+        if(!disc.querySelector('img')||disc.firstChild.src!==cover){
+          const img=new Image();img.alt='';img.src=cover;disc.replaceChildren(img);
+        }
+      }else if(!disc.querySelector('i'))disc.replaceChildren(document.createElement('i'));
+      pane.classList.toggle('running',playing);
+      const play=btn('play'),label=playing?'Pause':'Play';
+      if(play.dataset.icon!==label){
+        play.innerHTML=glyph(playing?'pause':'play');play.title=play.dataset.icon=label;
+        play.setAttribute('aria-label',label);
+      }
+      btn('shuffle').setAttribute('aria-pressed',String(!!shuffle));
+      btn('repeat').dataset.loop=repeat||'off';
+      btn('repeat').setAttribute('aria-pressed',String(!!repeat&&repeat!=='off'));
+      btn('repeat').title='Repeat · '+(repeat||'off');
+      set('.timeAt',format(position||0));set('.duration',duration?format(duration):'–:––');
+      btn('seek').style.setProperty('--progress',(duration?clamp(position/duration)*100:0)+'%');
+      for(const b of pane.querySelectorAll('button'))b.disabled=editor||!live||!controls?.[b.dataset.action];
+      return;
+    }
     const editing=!panel.hidden,tracks=editing?o.tracks:queue;
     const i=Math.max(0,tracks.findIndex(a=>a.id===(editing?o.first:current)));
     const track=tracks[i],playing=!editing&&state==='playing',mode=editing?o.repeat:repeat;
@@ -134,6 +170,7 @@ function createMusic(){
     else if(!native)browserTransport(op,value);
   }
   function apply(){
+    if(system){if(!widget()){status={state:'idle'};cover=''}repaint();return}
     if(editor)return;
     const o=widget(),conf=o&&JSON.stringify([o.first,o.tracks.map(a=>a.id),o.loudness,o.repeat,o.shuffle]);
     if(lastConfig===conf)return;
@@ -162,6 +199,12 @@ function createMusic(){
     else{state='ended';position=duration;repaint()}
   }
   function receive(m){
+    if(system){
+      if(editor||m.type!=='systemPlayback'||!widget())return;
+      if(m.generation!==status.generation||m.cover!==null)
+        cover=typeof m.cover==='string'&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(m.cover)?m.cover:'';
+      status=m;repaint();return;
+    }
     if(m.id!==current||!current||editor)return;
     if(m.state==='ended'){step(1,true);return}
     state=m.state;
@@ -170,6 +213,11 @@ function createMusic(){
   }
   let beforeMute=65;
   function action(cmd,ratio){
+    if(system){
+      if(!editor&&status.controls?.[cmd]===true)
+        native.postMessage({type:'music',op:cmd,generation:status.generation,value:ratio});
+      return;
+    }
     if(!current||editor)return;
     if(cmd==='play'){
       if(state==='playing'||state==='loading'){send('pause');state='paused'}
@@ -187,7 +235,8 @@ function createMusic(){
   }
   function editorView(){
     const o=widgets[active];
-    el('musicRow').hidden=o?.kind!=='music';
+    el('systemHint').hidden=!system||o?.kind!=='music';
+    el('musicRow').hidden=system||o?.kind!=='music';
     if(el('musicRow').hidden)return;
     const list=el('tracks');
     list.replaceChildren(...o.tracks.map(({id,name},i)=>new Option((i+1)+' · '+name,id)));
@@ -213,6 +262,7 @@ function createMusic(){
     });
   }
   function install(){
+    if(system)return;
     el('pickSongs').onclick=()=>{
       if(native)native.postMessage({type:'pickSongs'});
       else el('songFiles').click();
@@ -242,7 +292,7 @@ function createMusic(){
     window.addEventListener('pagehide',releaseAudio);
   }
   function forgetUnused(){
-    const used=new Set(widget()?.tracks.map(t=>t.id));
+    const used=new Set(widget()?.tracks?.map(t=>t.id));
     for(const id of files.keys())if(!used.has(id))files.delete(id);
   }
   return {apply,receive,append,action,face,editorView,install,forgetUnused};
