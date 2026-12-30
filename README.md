@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Desklive</h1>
 <p align="center"><strong>Live wallpapers that make room for your desktop icons.</strong><br>
-Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
+Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Fourteen scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
 
 <p align="center"><b>English</b> &nbsp; · &nbsp; <a href="README.fa.md"><b>فارسی &nbsp;←&nbsp; راهنمای کامل و دانلود</b></a></p>
 
@@ -21,11 +21,31 @@ Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Eleven scenes &nbsp; · &nbs
 
 Group your shortcuts to grow one continuous park. Beyond the grass, look for vans braking at lights, pedestrians at crossings and trees casting shadows between the buildings. Click near a crossing to bounce a ball into the street. Cars queue for a few seconds, then pull away. Desklive draws the scene from the positions of your icons and widgets, leaving your files where you put them.
 
+## Three new places to visit
+
+[Explore the three phases](docs/SCENES.md)
+
+[![A steam train crosses a river winding through a miniature Alpine village](docs/gallery/railway.jpg)](docs/gallery/railway.jpg)
+
+Click near the rails to signal a stop. The engine brakes, waits, then pulls its carriages away. Station roofs shelter your shortcuts. Change the number of coaches and houses, forest density and cruising speed in **Scenes**.
+
+| [![Rain on glass above a night skyline](docs/gallery/rain.jpg)](docs/gallery/rain.jpg) | [![Raked sand, moss and a maple canopy](docs/gallery/zen.jpg)](docs/gallery/zen.jpg) |
+| --- | --- |
+| **Rainy Window** · Wipe the glass with a drag. Droplets merge on the way down and mist gradually returns. | **Zen Garden** · Drag a five-tooth rake across the sand or tap to trace rings. The lines soften and disappear. |
+
+### Bring a scene to life
+
+In **Studio → Life**, try lighting that follows your local clock, choose a fixed mood, or keep the original palette. Turn up the sound for locally synthesized ambience. A single optional cat changes activity with the scene, from a boat on the coast to a cushion under the maples.
+
+- **Live desktop evolution** works independently in Railway and Zen Garden. Every two calendar days more houses and wildflowers or blossoms appear. The fourth stage is the last. Restart growth whenever you like.
+- **Adaptive** lowers the frame rate during sustained load, then tests higher targets. Eco caps it at 24 FPS. The desktop menu's 30 FPS cap still applies when selected.
+- **Community Workshop** includes five ready-made looks. Choose **Copy my look** and paste your DL1 code into a [new Workshop post](https://github.com/maboox/desklive/issues/new?template=workshop.yml). To try a [community look](https://github.com/maboox/desklive/issues?q=is%3Aissue%20in%3Atitle%20Workshop), paste its code into Life, preview it and apply. Posts are public and require manual submission. No GitHub account is needed to preview a code.
+
 ## Find a scene
 
-[![The Studio gallery and Koi Garden](docs/gallery/scenes.jpg)](docs/gallery/scenes.jpg)
+[![Studio with the Zen Garden preview](docs/gallery/scenes.jpg)](docs/gallery/scenes.jpg)
 
-Open **Scenes** to browse the twelve previews, including both Beach views. All the pictures are part of the app and work offline. Select a card to try it, then choose **Apply** to keep it.
+Open **Scenes** to browse the fifteen previews, including both Beach views. All the pictures are part of the app and work offline. Select a card to try it, then choose **Apply** to keep it.
 
 ## A desk of your own
 
@@ -83,7 +103,7 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 
 **Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.11 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.12 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 

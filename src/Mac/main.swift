@@ -151,13 +151,19 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 const rendered = gl ? gl.getError() === 0 && !!scene.mesh :
                     ctx.getImageData(art.width>>1,art.height>>1,1,1).data[3] === 255;
                 if(!rendered || scene.koi.length===0 || scene.pads.length!==1) return "failed";
+                for(const index of [11,12,13]){
+                    window.deskliveReceive({type:'settings',index,layout:1,widgets:[],world:{pet:true,light:'auto'}});
+                    window.deskliveReceive({type:'tap',x:.51,y:.44});
+                    draw(.04);
+                    if(theme!==index || !world.pet || !underlay || gl && gl.getError()) return "failed";
+                }
                 return gl ? "WebGL 2" : "Canvas 2D";
                 """
                 web.callAsyncJavaScript(script,arguments:[:],in:nil,in:.page){ result in
                     switch result {
                     case .success(let value):
                         guard let mode=value as? String,["WebGL 2","Canvas 2D"].contains(mode) else {print("Mac scene failed");exit(4)}
-                        print("Verified WKWebView desktop, koi, and synthetic icon layout via "+mode)
+                        print("Verified WKWebView desktop, koi, Railway, Rain, Zen and synthetic icon layout via "+mode)
                         exit(0)
                     case .failure(let err):print(err.localizedDescription);exit(5)
                     }

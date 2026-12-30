@@ -1,12 +1,15 @@
-## Desklive 0.11.1
+## Desklive 0.12.0
 
-[Windows setup](https://github.com/maboox/desklive/releases/download/v0.11.1/Desklive-Setup.exe) · [Windows portable](https://github.com/maboox/desklive/releases/download/v0.11.1/Desklive-win-x64.zip) · [Mac preview](https://github.com/maboox/desklive/releases/download/v0.11.1/Desklive-macOS-universal.zip) · [Browser demo](https://github.com/maboox/desklive/releases/download/v0.11.1/Desklive.html)
+[Windows setup](https://github.com/maboox/desklive/releases/download/v0.12.0/Desklive-Setup.exe) · [Windows portable](https://github.com/maboox/desklive/releases/download/v0.12.0/Desklive-win-x64.zip) · [Mac preview](https://github.com/maboox/desklive/releases/download/v0.12.0/Desklive-macOS-universal.zip) · [Browser demo](https://github.com/maboox/desklive/releases/download/v0.12.0/Desklive.html)
 
-### Meadow rendering fix and changes since 0.10
+### Three new scenes and Studio Life
 
-- **Ball Pit** uses the visible edge of each ball for collisions, even during a toss. White balls recoil slightly while your icons stay in place. Nearby groups share a white ball when separate ones would overlap. In tight clusters, the colored balls can compress briefly to fit.
-- **Meadow** now groups nearby grass in small batches to avoid slow, screen-sized paths on software renderers. Each stem still bends independently. Small shrubs reuse prefiltered copies of all three moving foliage layers. A 240-frame test with 1,260 stems averaged 382 Canvas paint calls per frame, down from 3,088 in 0.10. Frame rates depend on the device.
-- Across all eleven scenes, the renderer reuses scenery and carries frame timing forward on high refresh rate displays. Water updates start near each splash and spread with the ripples. On supported GPUs, Beach, Meadow and Forest reuse the static parts of their shaders at full working precision.
+- **Miniature Railway** brings a steam engine through alpine villages. Click the track to place a stop signal.
+- **Rainy Window** lets you wipe mist from the glass while drops join above the city.
+- **Zen Garden** has a sand rake, maple leaves and moss islands around your icons. Click to trace rings.
+- In **Studio → Life**, enable the companion cat, choose lighting by local time and turn up synthesized ambient sound. Optional four-stage growth is available in Railway and Zen Garden.
+- Try **Adaptive** frame pacing, or choose 24 or up to 60 FPS. The tray limit takes priority.
+- **Community Workshop** includes five presets and DL1 codes for visual settings. Preview locally and share manually through [GitHub](https://github.com/maboox/desklive/issues/new?template=workshop.yml). Private widgets and photos stay out of the code.
 
 On Windows, choose **Settings → Check for updates**. The installer keeps your layout and backs up the previous settings once. The Mac preview requires macOS 13 or later and updates manually.
 
@@ -14,11 +17,13 @@ The Windows builds are unsigned. The Mac preview has an ad hoc signature and no 
 
 <div dir="rtl" lang="fa">
 
-## دسک‌لایو ۰٫۱۱٫۱
+## دسک‌لایو ۰٫۱۲٫۰
 
-- **استخر توپ** اکنون برخورد را بر اساس لبهٔ قابل‌مشاهدهٔ هر توپ محاسبه می‌کند، حتی هنگام پرتاب. ضربه‌ها توپ سفید را کمی تکان می‌دهند و آیکون سر جایش می‌ماند. اگر دو توپ سفید کنار هم جا نشوند، یک توپ مشترک زیر آیکون‌ها شکل می‌گیرد. توپ‌های رنگی هم در ازدحام کمی فشرده می‌شوند.
-- در **چمنزار**، ساقه‌های نزدیک به هم در گروه‌های کوچک رسم می‌شوند تا پردازش روی سیستم‌های بدون شتاب گرافیکی سبک‌تر شود. هر ساقه مستقل از بقیه خم می‌شود و هر سه لایهٔ متحرک بوته‌ها حفظ شده‌اند. در آزمایش ۲۴۰ فریمی با ۱۲۶۰ ساقه، میانگین دستورهای رسم در هر فریم از ۳۰۸۸ در نسخهٔ ۰٫۱۰ به ۳۸۲ رسید. نرخ فریم به دستگاه بستگی دارد.
-- هر ۱۱ تم از زمان‌بندی تازهٔ فریم‌ها و استفادهٔ دوباره از بخش‌های ثابت تصویر بهره می‌برند. محاسبهٔ موج آب از محل کلیک شروع می‌شود و همراه موج گسترش پیدا می‌کند.
+- در **قطار مینیاتوری** نزدیک ریل کلیک کنید تا قطار کنار چراغ توقف بایستد و بعد مسیرش را ادامه دهد.
+- در **پنجرهٔ بارانی** با ماوس بخار شیشه را پاک کنید و مسیر قطره‌ها را روی منظرهٔ شهر ببینید.
+- در **باغ ذن** با کشیدن ماوس روی شن شیار بسازید و با کلیک حلقه بکشید.
+- در بخش **Life** نور هماهنگ با ساعت محلی، گربهٔ همراه، صدای محیط و مدیریت خودکار نرخ فریم را تنظیم کنید. رشد چهارمرحله‌ای برای قطار و باغ ذن اختیاری است.
+- **کارگاه کاربران** پنج ظاهر آماده و امکان اشتراک تنظیمات ظاهری با کد DL1 را دارد. ارسال کد روی گیت‌هاب دستی است و عکس و ویجت‌های خصوصی وارد کد نمی‌شوند.
 
 برای ارتقا در ویندوز، در بخش تنظیمات گزینهٔ **Check for updates** را انتخاب کنید. نصب‌کننده از تنظیمات قبلی نسخهٔ پشتیبان می‌گیرد. نسخهٔ آزمایشی مک به macOS 13 یا بالاتر نیاز دارد و به‌صورت دستی به‌روز می‌شود.
 

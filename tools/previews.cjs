@@ -12,7 +12,6 @@ module.exports=function previews(folder='docs/gallery'){
   const output={};
   for(const [name,[x,y,zoom]] of Object.entries(focus)){
     const path=folder+'/'+name+'.jpg';
-    if(!fs.existsSync(path)&&!fs.existsSync('docs/gallery/'+name+'.jpg')){output[name]=output.meadow;continue}
     const img=jpeg.decode(fs.readFileSync(fs.existsSync(path)?path:'docs/gallery/'+name+'.jpg'),{useTArray:true,maxResolutionInMP:4});
     const width=320,height=180,data=Buffer.alloc(width*height*4,255);
     for(let i=0;i<width*height;i++){

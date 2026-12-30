@@ -242,6 +242,10 @@ const assert = require('node:assert/strict');
     }));
     await page.evaluate(()=>{openEditor();choose(11);setTab('air')});
     await page.check('#cat');await page.check('#evolve');
+    await page.focus('#mix');await page.keyboard.press('ArrowRight');
+    assert.ok(await page.evaluate(()=>synth&&mixKey==='rail'&&voices.length===3&&world.volume===1),'ambient graph');
+    await page.keyboard.press('Home');
+    assert.ok(await page.evaluate(()=>!world.volume&&!mixKey),'muting releases the sound timer');
     await page.selectOption('#lighting','sunset');await page.selectOption('#efficiency','eco');
     assert.ok(await page.evaluate(()=>{
       if(!settings().world.growRail||settings().world.light!=='sunset'||limitRate()!==24)return false;

@@ -535,3 +535,25 @@ test('growth is opt-in and independent, auto lighting is local and performance r
     a.push(limitRate());world.performance='eco';a.push(limitRate());return a;`);
   assert.deepEqual(testLife(),[3,0,0,100,1,1,0,1,45,60,24]);
 });
+
+test('cat travels in clear space, stays afloat and respects icon changes',()=>{
+  const simulate=new Function(lifeScript+objects+`;world.pet=true;
+    const w=1700,a={x:540,y:318,w:128,h:107};
+    return (id,view)=>{
+      theme=id;wide=view;const scene={theme:id},f=coastalField(w,[a],true);
+      petRoute(scene,w,f,null);const p=scene.cat;
+      if(!p||!p.lane.safe(p.x,p.y))return false;
+      const start=p.x,top=p.y;
+      for(let i=0;i<420;i++){
+        p.move(1/30);
+        if(!p.lane.safe(p.x,p.y))return false;
+      }
+      if(id!==6&&Math.hypot(p.x-start,p.y-top)<50)return false;
+      const newField=coastalField(w,[{x:p.x-30,y:p.y-35,w:60,h:70}],true);
+      const next={theme:id};
+      petRoute(next,w,newField,scene);
+      return next.cat&&next.cat.lane.safe(next.cat.x,next.cat.y);
+    }`)();
+  for(let id=0;id<=10;id++)assert.ok(simulate(id,false),'companion in scene '+id);
+  assert.ok(simulate(0,true),'archipelago route');
+});
