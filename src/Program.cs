@@ -206,7 +206,7 @@ internal sealed class Wallpaper : Form
                     case "feed":
                         _=ReplyToFeed(core,root,false);break;
                     case "ready":
-                        ready=true;lastLayout=null;nextScan=0;ApplySettings();State();timer.Start();break;
+                        music.Stop();ready=true;lastLayout=null;nextScan=0;ApplySettings();State();timer.Start();break;
                     case "error":
                         Fail(root.GetProperty("message").GetString() ?? "WebGL error");break;
                 }
@@ -416,8 +416,20 @@ internal sealed class Wallpaper : Form
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
                     case "pickSongs":
-                        var selection=music.Pick(dialog,settings.audioFiles);
-                        if (!dialog.IsDisposed&&!stopping)core.PostWebMessageAsJson(selection);
+                        // Return from WebView2's callback before opening a modal file dialog.
+                        dialog.BeginInvoke((Action)(()=>{
+                            if(stopping || dialog.IsDisposed || editorCore!=core)return;
+                            try
+                            {
+                                var selection=music.Pick(dialog,settings.audioFiles);
+                                if(!stopping&&!dialog.IsDisposed)core.PostWebMessageAsJson(selection);
+                            }
+                            catch(Exception ex) when(ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+                            {
+                                if(!stopping&&!dialog.IsDisposed)
+                                    MessageBox.Show(dialog,"Could not open the selected audio. Choose a local file and try again.","Desklive");
+                            }
+                        }));
                         break;
                     case "workshop":
                         var path=root.TryGetProperty("share",out var share) && share.ValueKind==JsonValueKind.True

@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">Desklive</h1>
 <p align="center"><strong>Live wallpapers that make room for your desktop icons.</strong><br>
-Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Fourteen scenes &nbsp; · &nbsp; Fourteen widgets &nbsp; · &nbsp; Offline games</p>
+Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Fourteen scenes &nbsp; · &nbsp; Fifteen widgets &nbsp; · &nbsp; Offline games</p>
 
 <p align="center"><b>English</b> &nbsp; · &nbsp; <a href="README.fa.md"><b>فارسی &nbsp;←&nbsp; راهنمای کامل و دانلود</b></a></p>
 
@@ -21,9 +21,17 @@ Windows x64 · macOS 13+ (preview) &nbsp; · &nbsp; Fourteen scenes &nbsp; · &n
 
 Group your shortcuts to grow one continuous park. Beyond the grass, look for vans braking at lights, pedestrians at crossings and trees casting shadows between the buildings. Click near a crossing to bounce a ball into the street. Cars queue for a few seconds, then pull away. Desklive draws the scene from the positions of your icons and widgets, leaving your files where you put them.
 
-## Three new places to visit
+## Music on your desktop
 
-[Explore the three phases](docs/SCENES.md)
+[![Local music player over a rainy evening skyline](docs/gallery/music.jpg)](docs/gallery/music.jpg)
+
+1. Open **Studio → Widgets → Music player**. Choose **Add local audio** to select up to 100 tracks. MP3, WAV and M4A are good starting points. Playback depends on your device's codecs.
+2. Select the track to start with, use the arrows to reorder the list and choose your volume and repeat mode. Drag the player into place, then click **Apply**.
+3. Press **Play** on the desktop. Click the timeline to seek, skip tracks, shuffle, repeat one song or loop the playlist. Click the speaker to mute and restore the volume.
+
+One player is available per layout. Windows and Mac remember the playlist, including local paths. Playback starts manually. Keep files in place or remove and add them again after moving them. Removing a track leaves the file untouched. Workshop codes exclude your playlist. The browser demo forgets selected files when you reload or close the tab.
+
+## Railway, rain and sand
 
 [![A steam train crosses a river winding through a miniature Alpine village](docs/gallery/railway.jpg)](docs/gallery/railway.jpg)
 
@@ -35,7 +43,7 @@ Click near the rails to signal a stop. The engine brakes, waits, then pulls its 
 
 ### Bring a scene to life
 
-In **Studio → Life**, try lighting that follows your local clock, choose a fixed mood, or keep the original palette. Turn up the sound for locally synthesized ambience. A single optional cat changes activity with the scene, from a boat on the coast to a cushion under the maples.
+In **Studio → Life**, try lighting that follows your local clock, choose a fixed mood, or keep the original palette. Turn up the sound for locally synthesized ambience.
 
 - **Live desktop evolution** works independently in Railway and Zen Garden. Every two calendar days more houses and wildflowers or blossoms appear. The fourth stage is the last. Restart growth whenever you like.
 - **Adaptive** lowers the frame rate during sustained load, then tests higher targets. Eco caps it at 24 FPS. The desktop menu's 30 FPS cap still applies when selected.
@@ -103,7 +111,7 @@ All images are captured from Desklive in a clean browser with sample shortcuts. 
 
 **Updates from 0.8 onward** — Save any changes, then choose **Settings → Check for updates** in Studio or use the tray menu. Approve a newer stable release to download its installer. Desklive checks the file size and SHA-256 digest, closes and opens Setup with the current folder selected. A verified cached installer can be reused. Checking is optional and requires internet access.
 
-The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.12 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
+The installer and app are unsigned. Download from this repository and compare the file hash with the release checksums. The installer makes a one-time backup of existing settings before the 0.13 upgrade. Settings and backups can contain private text and a cropped photo. See [local data and backups](SECURITY.md).
 
 ### Try it in a browser
 

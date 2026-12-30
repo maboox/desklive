@@ -116,13 +116,13 @@ function createMusic(){
         a.src=objectURL=URL.createObjectURL(files.get(current));
         const report=s=>{if(a===audio)receive({id:a.dataset.id,state:s,position:a.currentTime,duration:a.duration})};
         a.onplaying=()=>report('playing');a.onpause=()=>{if(!a.ended)report('paused')};
-        a.ontimeupdate=()=>report(a.paused?'paused':'playing');
+        a.ontimeupdate=()=>{if(!a.ended&&!a.error)report(a.paused?'paused':'playing')};
         a.onended=()=>report('ended');a.onerror=()=>report('error');
       }
       const selected=audio;
       selected.volume=volume/100;
-      if(value===1)selected.currentTime=0;
-      selected.play().catch(()=>{if(selected===audio){state='error';repaint()}});
+      if(value===1&&selected.currentTime>0)selected.currentTime=0;
+      selected.play().catch(e=>{if(selected===audio&&e.name!=='AbortError'){state='error';repaint()}});
     }else if(audio){
       if(op==='pause')audio.pause();
       if(op==='seek'&&duration)audio.currentTime=value*duration;

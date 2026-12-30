@@ -95,7 +95,7 @@ jobs:
           $before = (Get-FileHash $scene).Hash
           $run = Start-Process .\Desklive-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`" /LOG=upgrade.log" -Wait -PassThru
           if ($run.ExitCode -ne 0) { Get-Content upgrade.log -Tail 25; throw 'Install failed' }
-          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.12.bak").Hash -ne $before) { throw 'Settings lost' }
+          if ((Get-FileHash $scene).Hash -ne $before -or (Get-FileHash "$scene.pre-0.13.bak").Hash -ne $before) { throw 'Settings lost' }
           if (!(Test-Path "$dir\untouched.txt") -or (Get-FileHash "$dir\Beach\index.html").Hash -ne (Get-FileHash portable\Beach\index.html).Hash) { throw 'Upgrade failed' }
           if ((Start-Process "$dir\Desklive.exe" -ArgumentList '--check' -Wait -PassThru).ExitCode -ne 0) { throw 'Upgrade smoke check failed' }
       - name: Publish the checked binaries with their digest manifest

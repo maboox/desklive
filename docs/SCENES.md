@@ -1,14 +1,16 @@
-# Desklive scene roadmap
+# Desklive scene studies
+
+Future scene proposals are on hold. Current work focuses on desktop functionality.
 
 ## 1 · Three living spaces in 0.12
 
-| Scene | Try this | Follow the cat |
-| --- | --- | --- |
-| [Miniature Railway](gallery/railway.jpg) | Click a bend ahead of the train. Watch the carriages follow the curve as the engine slows. | The conductor rides above the cab and waves. |
-| [Rainy Window](gallery/rain.jpg) | Drag a heart on the glass. Fresh mist gradually covers your drawing. | A sleepy tabby rests next to a hot drink. |
-| [Zen Garden](gallery/zen.jpg) | Rake a path around the moss, then tap to draw circles in the sand. | A maple leaf swings within reach of a paw. |
+| Scene | Try this |
+| --- | --- |
+| [Miniature Railway](gallery/railway.jpg) | Click a bend ahead of the train. Watch the carriages follow the curve as the engine slows. |
+| [Rainy Window](gallery/rain.jpg) | Drag a heart on the glass. Fresh mist gradually covers your drawing. |
+| [Zen Garden](gallery/zen.jpg) | Rake a path around the moss, then tap to draw circles in the sand. |
 
-Enable the companion in **Studio → Life**. Growth is optional and separate for the railway and garden. Each scene reaches its fourth stage six calendar days after you enable it. Changes use the device clock. No activity history is collected.
+Growth is optional and separate for the railway and garden. Each scene reaches its fourth stage six calendar days after you enable it. Changes use the device clock. No activity history is collected.
 
 ### Visual studies
 
@@ -41,9 +43,11 @@ The [NOCH valley layout](https://www.noch.com/easy-track-railway-route-kit-andre
 
 <div dir="rtl" lang="fa">
 
-## مسیر سه‌مرحله‌ای تم‌ها
+## طرح‌های تم‌ها
 
-**فاز اول در نسخهٔ ۰٫۱۲** شامل قطار مینیاتوری، پنجرهٔ بارانی و باغ ذن است. برای دیدن گربه، گزینهٔ Companion cat را در بخش Life فعال کنید. در قطار و باغ ذن می‌توانید رشد تدریجی را جداگانه روشن کنید. هر تم شش روز بعد از فعال‌سازی به مرحلهٔ چهارم می‌رسد. برنامه برای این کار از ساعت دستگاه استفاده می‌کند و سابقهٔ فعالیت شما را ثبت نمی‌کند.
+پیشنهادهای فازهای بعدی فعلاً متوقف شده‌اند. تمرکز فعلی روی امکانات کاربردی برنامه است.
+
+**فاز اول در نسخهٔ ۰٫۱۲** شامل قطار مینیاتوری، پنجرهٔ بارانی و باغ ذن است. در قطار و باغ ذن می‌توانید رشد تدریجی را جداگانه روشن کنید. هر تم شش روز بعد از فعال‌سازی به مرحلهٔ چهارم می‌رسد. برنامه برای این کار از ساعت دستگاه استفاده می‌کند و سابقهٔ فعالیت شما را ثبت نمی‌کند.
 
 **پیشنهاد فاز دوم** روی حرکت و شبیه‌سازی تمرکز دارد و شامل کارگاه ساختمانی، جاذبه، دنیای اسباب‌بازی، رنگ مایع، مدار الکترونیکی، انبار و فرودگاه می‌شود.
 

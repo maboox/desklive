@@ -247,7 +247,10 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void) {
         decisionHandler(action.request.url?.standardizedFileURL==page.standardizedFileURL && action.targetFrame?.isMainFrame==true ? .allow : .cancel)
     }
-    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){ webView.reload() }
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView){
+        if webView===canvas {stopAudio()}
+        webView.reload()
+    }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage) {
         guard message.frameInfo.isMainFrame,let web=message.webView, let data=message.body as? Message,
               let kind=data["type"] as? String else { return }
@@ -268,13 +271,19 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                     draw(.04);
                     if(theme!==index || world.light!=="auto" || !underlay || gl && gl.getError()) return "failed";
                 }
+                const id='a'.repeat(32);
+                window.deskliveReceive({type:'settings',index:13,layout:1,
+                    widgets:[{kind:'music',tracks:[{id,name:'باران.wav'}]}]});
+                window.deskliveReceive({type:'playback',id,state:'paused',duration:90,position:15});
+                if(document.querySelector('.musicFace .trackName')?.textContent!=='باران' ||
+                    document.querySelector('.musicFace .timeAt')?.textContent!=='0:15')return 'failed';
                 return gl ? "WebGL 2" : "Canvas 2D";
                 """
                 web.callAsyncJavaScript(script,arguments:[:],in:nil,in:.page){ result in
                     switch result {
                     case .success(let value):
                         guard let mode=value as? String,["WebGL 2","Canvas 2D"].contains(mode) else {print("Mac scene failed");exit(4)}
-                        print("Verified WKWebView desktop, koi, Railway, Rain, Zen and synthetic icon layout via "+mode)
+                        print("Verified WKWebView desktop, koi, Railway, Rain, Zen, music widget and synthetic icon layout via "+mode)
                         exit(0)
                     case .failure(let err):print(err.localizedDescription);exit(5)
                     }
@@ -358,7 +367,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         return true
     }
     private func pointer(_ e:NSEvent) {
-        guard !paused,NSWorkspace.shared.frontmostApplication?.bundleIdentifier=="com.apple.finder",
+        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier=="com.apple.finder",
               let p=e.cgEvent?.location else {start=nil;return}
         let size=wall.frame.size,x=p.x/size.width,y=p.y/size.height
         guard x>=0,x<=1,y>=0,y<=1 else {start=nil;return}
@@ -370,7 +379,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if e.type == .leftMouseUp {
             if !drawing && distance<5 && desktopPoint(p) {send(canvas,["type":"tap","x":x,"y":y])}
             start=nil
-        } else if [7,12,13].contains(settings["index"] as? Int ?? -1) && distance>4 && e.timestamp-lastMove>0.012 {
+        } else if !paused,[7,12,13].contains(settings["index"] as? Int ?? -1) && distance>4 && e.timestamp-lastMove>0.012 {
             lastMove=e.timestamp
             send(canvas,["type":"ink","x":x,"y":y,"begin":!drawing,"sx":origin.x/size.width,"sy":origin.y/size.height])
             drawing=true
