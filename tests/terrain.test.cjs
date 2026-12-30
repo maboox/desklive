@@ -244,6 +244,24 @@ test('road corridors exclude icon rectangles and moving cars queue behind a tap'
 const play=new Function(terrainScript+objects+fs.readFileSync('src/Beach/playgrounds.js','utf8')+
   ';return {inkParade,ballPit,lanternRun,koiGarden,groupsOf,blocksPoint,select:i=>theme=i}')();
 const context=new Proxy({}, {get:(target,key)=>target[key]??(()=>({addColorStop(){}}))});
+test('Meadow bounds each grass path and preserves all blades and tree layers',()=>{
+  const {shrubArt,meadowLife}=new Function(terrainScript+objects+
+    ';theme=1;return {shrubArt,meadowLife}')();
+  const canvas=(width,height)=>({width,height,getContext:()=>context});
+  const large=shrubArt(canvas,2,1),small=shrubArt(canvas,2,.19);
+  assert.equal(large.shade.width,440);
+  assert.equal(small.shade.width,110);
+  assert.equal(small.layers.length,3);
+  assert.equal(shrubArt(canvas,2,.19),small);
+  assert.equal(shrubArt(canvas,2,1),large);
+  let count=0,current=0,largest=0;
+  const brush={beginPath(){current=0},moveTo(){count++;largest=Math.max(largest,++current)},
+    quadraticCurveTo(){},fill(){},stroke(){}};
+  const stems=Array.from({length:1261},(_,i)=>({x:i,y:50,l:12,p:0,sine:0,cosine:1}));
+  meadowLife(brush,{stems,plants:[],leaves:[],gusts:[]},1600,null,1);
+  assert.equal(count,2*stems.length);
+  assert.ok(largest<=42&&stems.every(o=>Number.isFinite(o.dx)&&Number.isFinite(o.dy)));
+});
 const iconGroup=[{x:302,y:430,w:66,h:72},{x:387,y:430,w:66,h:72}];
 test('a long group makes one sticky and a city clearing without internal roads',()=>{
   const icons=Array.from({length:8},(_,i)=>({...iconGroup[0],x:128+87*i}));

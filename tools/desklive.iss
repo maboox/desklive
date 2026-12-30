@@ -1,7 +1,7 @@
 [Setup]
 AppId=Desklive.Maboox.Desktop
 AppName=Desklive
-AppVersion=0.11.0
+AppVersion=0.11.1
 DefaultDirName={code:ChooseFolder}
 UsePreviousAppDir=yes
 DisableDirPage=no
@@ -82,7 +82,7 @@ begin
       Result := 'Choose an empty folder or the folder containing the existing Desklive application.';
       exit;
     end;
-    if GetPackedVersion(Dir+'Desklive.exe',Ver) and (ComparePackedVersion(Ver,PackVersionComponents(0,11,0,0))>0) then
+    if GetPackedVersion(Dir+'Desklive.exe',Ver) and (ComparePackedVersion(Ver,PackVersionComponents(0,11,1,0))>0) then
     begin
       Result := 'A newer Desklive is already installed here.';
       exit;

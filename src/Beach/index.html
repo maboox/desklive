@@ -189,7 +189,7 @@ output{position:fixed;left:10%;right:10%;top:10%;padding:16px;border-radius:12px
 <path d="M20 71 C45 82 56 68 76 62 Q95 56 108 68 V86 C84 68 57 112 20 85Z" fill="url(#aqua)"/>
 <path d="M24 96 Q46 107 71 94 T102 92 Q99 108 78 109 H48 Q29 109 24 96Z" fill="#1493ab"/>
 <path d="M27 27 Q34 24 41 31 Q47 23 55 25 Q47 29 41 39 Q35 31 27 27Z" fill="#f3fffb"/>
-</svg>Desklive<small>Studio &nbsp; 0.11</small></h1></header>
+</svg>Desklive<small>Studio &nbsp; 0.11.1</small></h1></header>
 <nav><button data-tab="scenes">Scenes</button><button data-tab="tools">Widgets</button><button data-tab="prefs">Settings</button></nav>
 <div id="scroll">
 <section id="scenes">
@@ -1845,7 +1845,26 @@ function foliageArt(canvas,id){
   s.globalCompositeOperation='source-in';s.fillStyle='#153928';s.fillRect(0,0,440,440);
   const art={layers,shade,palette};canopies.set(id,art);return art;
 }
-function copse(c,w,f,canvas){
+// Keep the full foliage art and prefilter only for distant shrubs. Every
+// cached level is still at least twice as wide as its rendered footprint.
+function shrubArt(canvas,id,size){
+  let art=foliageArt(canvas,id);
+  const target=220*size*2.35;
+  while(art.shade.width>110&&art.shade.width/2>=target){
+    if(!art.half){
+      const half=image=>{
+        const tile=canvas(image.width/2,image.height/2),g=tile.getContext('2d');
+        g.imageSmoothingQuality='high';
+        g.drawImage(image,0,0,tile.width,tile.height);
+        return tile;
+      };
+      art.half={shade:half(art.shade),layers:art.layers.map(half),palette:art.palette};
+    }
+    art=art.half;
+  }
+  return art;
+}
+function copse(c,w,f,canvas,scale){
   const plants=[],stems=[],r=seed(900),base=Math.min(1,w/1280);
   const groups=[[.095,266],[.226,792],[.744,162],[.838,744],[.467,89],[.49,979],[.974,460],[.012,842],[.303,396],[.653,622]];
   for(let j=0;j<amount('trees');j++){
@@ -1857,7 +1876,7 @@ function copse(c,w,f,canvas){
       const id=(j+i)%6;
       if(x<0||y<0||x>w||y>1000||f.at(x,y)<s*94+10||
          plants.some(o=>Math.hypot(o.x-x,o.y-y)<69*(s+o.s)))continue;
-      plants.push({x,y,s,art:foliageArt(canvas,id),j:j*10+i,wind:0});
+      plants.push({x,y,s,art:shrubArt(canvas,id,s*scale),j:j*10+i,wind:0});
       haze(c,x+5*s,y+6*s,123*s,110*s,'#29531eb3');
       stroke(c,'#594e30',11*s,x+8*s,y+21*s,x-10*s,y-30*s);
     }
@@ -1878,7 +1897,11 @@ function copse(c,w,f,canvas){
     }
     oval(g,0,0,1.6,1.6,'#ed9c23');
   },4));
-  for(const o of stems){o.sine=Math.sin(o.p);o.cosine=Math.cos(o.p)}
+  for(const o of stems){
+    o.sine=Math.sin(o.p);o.cosine=Math.cos(o.p);
+    o.tile=Math.floor(o.y/160)*Math.ceil((w+80)/160)+Math.floor((o.x+40)/160);
+  }
+  stems.sort((a,b)=>a.tile-b.tile);
   return {plants,stems,daisies,random:r,spawn:0};
 }
 function releaseLeaf(scene,o,wind,t){
@@ -1910,7 +1933,8 @@ function windStep(scene,dt,t){
   if(scene.leaves.length)scene.leaves=scene.leaves.filter(a=>a.age<6.2);
 }
 function meadowLife(c,scene,w,f,t){
-  // Three batched paths keep the full number of individually bending blades.
+  // Keep the paths local. One giant path can be much slower to rasterize
+  // on a software Canvas, even though it takes fewer calls to submit.
   const grass=amount('grass'),st=Math.sin(t),ct=Math.cos(t),tilt=-.92+.06*Math.cos(2*t);
   for(const o of scene.stems){
     const wind=windAt(o.x,o.y,t,scene.gusts);
@@ -1918,21 +1942,27 @@ function meadowLife(c,scene,w,f,t){
     o.dy=o.l*(wind.y+tilt);o.turn=.3*wind.x;
   }
   if(grass){
-    for(let pass=0;pass<2;pass++){
-      c.beginPath();
-      for(const {x,y,l,p,dx,dy} of scene.stems){
-        if((p>4)!==(pass===1))continue;
-        c.moveTo(x-1.3,y);
-        c.quadraticCurveTo(x+dx*.06,y-l*.54,x+dx,y+dy);
-        c.quadraticCurveTo(x+dx*.11+1.6,y-l*.25,x+1,y);
+    const batch=42;
+    for(let start=0;start<scene.stems.length;start+=batch){
+      const limit=Math.min(scene.stems.length,start+batch);
+      for(let pass=0;pass<2;pass++){
+        c.beginPath();
+        for(let i=start;i<limit;i++){
+          const {x,y,l,p,dx,dy}=scene.stems[i];
+          if((p>4)!==(pass===1))continue;
+          c.moveTo(x-1.3,y);
+          c.quadraticCurveTo(x+dx*.06,y-l*.54,x+dx,y+dy);
+          c.quadraticCurveTo(x+dx*.11+1.6,y-l*.25,x+1,y);
+        }
+        c.fillStyle=pass?'#ecf595bc':'#386d32b5';c.fill();
       }
-      c.fillStyle=pass?'#ecf595bc':'#386d32b5';c.fill();
+      c.beginPath();c.strokeStyle='#deee7ad1';c.lineWidth=.81;
+      for(let i=start;i<limit;i++){
+        const {x,y,l,dx,dy}=scene.stems[i];
+        c.moveTo(x,y);c.quadraticCurveTo(x+dx*.1,y-l*.5,x+dx,y+dy);
+      }
+      c.stroke();
     }
-    c.beginPath();c.strokeStyle='#deee7ad1';c.lineWidth=.81;
-    for(const {x,y,l,dx,dy} of scene.stems){
-      c.moveTo(x,y);c.quadraticCurveTo(x+dx*.1,y-l*.5,x+dx,y+dy);
-    }
-    c.stroke();
   }
   for(const o of scene.stems)if(o.flower){
     c.save();c.translate(o.x+o.dx,o.y+o.dy);c.rotate(o.p+o.turn);
@@ -3108,7 +3138,7 @@ function scenery(width,f,icons,canvas,scale,prior){
   }
   if(theme>0){
     if(theme===1)fieldFlowers(c,width,f);
-    if(theme===1)return {layer,icons,...copse(c,width,f,canvas)};
+    if(theme===1)return {layer,icons,...copse(c,width,f,canvas,scale)};
     const shadow=stamp(canvas,72,164,b=>{
       b.filter='blur(9px)';b.fillStyle='#032e4666';b.beginPath();b.moveTo(0,-66);
       b.bezierCurveTo(25,-28,20,28,13,51);b.lineTo(-13,51);b.bezierCurveTo(-20,28,-25,-28,0,-66);b.fill();
