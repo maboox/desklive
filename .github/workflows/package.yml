@@ -45,7 +45,12 @@ jobs:
           # A Windows-only fix may immediately follow an interrupted paired
           # release. Keep its tested Mac asset if the inputs have not changed.
           endpoint="repos/$GITHUB_REPOSITORY/releases"
-          draft=$(gh api "$endpoint?per_page=50" | jq -c --arg tag "$tag" '.[] | select(.tag_name==$tag)')
+          title="Desklive $version · Windows and macOS"
+          # Some draft edits give the unpublished tag a temporary identifier.
+          draft=$(gh api "$endpoint?per_page=50" | jq -c --arg tag "$tag" --arg title "$title" '
+            [.[] | select(.tag_name==$tag or
+              (.draft and .name==$title and (.tag_name|startswith("untagged-"))))] |
+            if length>1 then error("Ambiguous staged release") else .[] end')
           if [[ -z "$draft" ]]; then
             test "$RUNNER_OS" = macOS
             gh release create "$tag" "$file" --draft --target "$GITHUB_SHA" --title "Desklive $version · Windows and macOS" --notes-file docs/RELEASE.md
@@ -64,10 +69,12 @@ jobs:
             digest=$(jq -r '.assets[0].digest' <<< "$draft")
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             mkdir -p verified
-            gh release download "$tag" --pattern "$file" --dir verified
+            asset=$(jq -r '.assets[0].id' <<< "$draft")
+            gh api -H 'Accept: application/octet-stream' "$endpoint/assets/$asset" > "verified/$file"
             test "$digest" = "sha256:$(shasum -a 256 "verified/$file" | cut -d' ' -f1)"
             echo "Verified $tag universal archive from $parent against $digest"
-            gh api -X PATCH "$endpoint/$id" -f target_commitish="$GITHUB_SHA" -F draft=true --silent
+            gh api -X PATCH "$endpoint/$id" -f tag_name="$tag" -f name="$title" -f target_commitish="$GITHUB_SHA" -F draft=true |
+              jq -e --arg tag "$tag" --arg target "$GITHUB_SHA" '.draft and .tag_name==$tag and .target_commitish==$target' >/dev/null
             file="verified/$file"
           fi
           echo "digest=$(shasum -a 256 "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
