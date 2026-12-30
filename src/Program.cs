@@ -19,7 +19,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (!File.Exists(Page)) return 2;
-        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() && LocalMusic.Check() ? 0 : 3;
+        if (Array.Exists(args, x => x == "--check")) return Headlines.Check() && Updates.Check() && Wallpaper.CheckStartup() && LocalMusic.Check() && Wallpaper.CheckDisplays() ? 0 : 3;
         if (Array.Exists(args, x => x == "--verify-latest")) return Updates.VerifyLatest().GetAwaiter().GetResult();
         ApplicationConfiguration.Initialize();
         string? installer;
@@ -56,7 +56,7 @@ internal static class Program
     }
 }
 
-internal sealed class Wallpaper : Form
+internal sealed partial class Wallpaper : Form
 {
     private readonly LocalMusic music;
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(0,132,161) };
@@ -149,7 +149,7 @@ internal sealed class Wallpaper : Form
         FormClosed += (_,_) =>
         {
             stopping = true;
-            music.Dispose();lifetime.Cancel();
+            CloseOutputs();music.Dispose();lifetime.Cancel();
             editor?.Close();timer.Dispose();tray.Visible=false;tray.Dispose();menu.Dispose();
         };
     }
@@ -242,6 +242,7 @@ internal sealed class Wallpaper : Form
             if (!Array.Exists(settings.widgets,w=>OwnsFeed(w,key)))articles.Remove(key);
         tray.Text="Desklive · "+themes[settings.index];
         Send(JsonSerializer.Serialize(settings with {audioFiles=null}));
+        SyncDisplays(true);
     }
 
     private const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -412,6 +413,7 @@ internal sealed class Wallpaper : Form
                         }
                         core.PostWebMessageAsJson(JsonSerializer.Serialize(settings with {audioFiles=null}));
                         if (lastLayout!=null) core.PostWebMessageAsJson(lastLayout);
+                        if(displayInfo.Length>0)core.PostWebMessageAsJson(displayInfo);
                         break;
                     case "feed":
                         _=ReplyToFeed(core,root,true);break;
@@ -509,7 +511,12 @@ internal sealed class Wallpaper : Form
         finally { Status("Check for updates…",true); }
     }
 
-    private void State() => Send(JsonSerializer.Serialize(new { type="state", paused=pause.Checked||blocked, fps=eco.Checked?30:60 }));
+    private void State()
+    {
+        Send(JsonSerializer.Serialize(new { type="state", paused=pause.Checked||blocked, fps=eco.Checked?30:60 }));
+        foreach(var display in outputs.Values)display.SetState(pause.Checked,eco.Checked);
+    }
+    private Rectangle pointerScreen;
 
     private async void TickDesktop(object? sender, EventArgs args)
     {
@@ -519,19 +526,26 @@ internal sealed class Wallpaper : Form
             var point = Cursor.Position;
             bool hit=Shell.LeftOnDesktop(point,desktop.List,out bool down);
             long now=Environment.TickCount64;
-            if(!blocked && screen.Contains(point) && hit)
+            DisplaySurface? extra=null;
+            if(hit&&!screen.Contains(point))
+                foreach(var display in outputs.Values)if(display.Area.Contains(point)){extra=display;break;}
+            var area=extra?.Area??screen;
+            var index=extra?.SceneIndex??settings.index;
+            bool available=hit&&area.Contains(point)&&!(extra?.Covered??blocked);
+            void Deliver(string json){if(extra==null)Send(json);else extra.Post(json);}
+            if(available&&(!pressed||pointerScreen==area))
             {
                 if(down&&!pressed){
-                    dragOrigin=point;pointerDownAt=now;
-                    inkStart=(settings.index is 12 or 13 || settings.index==7 && settings.drawInk) && !pause.Checked ? point : null;
+                    pointerScreen=area;dragOrigin=point;pointerDownAt=now;
+                    inkStart=(index is 12 or 13 || index==7 && settings.drawInk) && !pause.Checked ? point : null;
                     inStroke=false;lastInk=point;
                 }
-                if(inkStart is Point origin && point!=lastInk && (settings.index is 12 or 13 || settings.index==7 && settings.drawInk) &&
+                if(inkStart is Point origin && point!=lastInk && (index is 12 or 13 || index==7 && settings.drawInk) &&
                     (inStroke || Math.Abs(origin.X-point.X)>4 || Math.Abs(origin.Y-point.Y)>4))
                 {
-                    Send(JsonSerializer.Serialize(new {type="ink",begin=!inStroke,
-                        sx=(origin.X-screen.Left)/(double)screen.Width,sy=(origin.Y-screen.Top)/(double)screen.Height,
-                        x=(point.X-screen.Left)/(double)screen.Width,y=(point.Y-screen.Top)/(double)screen.Height}));
+                    Deliver(JsonSerializer.Serialize(new {type="ink",begin=!inStroke,
+                        sx=(origin.X-area.Left)/(double)area.Width,sy=(origin.Y-area.Top)/(double)area.Height,
+                        x=(point.X-area.Left)/(double)area.Width,y=(point.Y-area.Top)/(double)area.Height}));
                     lastInk=point;inStroke=true;
                 }
                 if(dragOrigin is Point start)
@@ -540,14 +554,14 @@ internal sealed class Wallpaper : Form
                     else if(!down && pressed && now-pointerDownAt<=700)
                     {
                         clickStamp=now;
-                        Send(JsonSerializer.Serialize(new { type="tap",click=++clickNumber,
-                            x=(point.X-screen.Left)/(double)screen.Width,y=(point.Y-screen.Top)/(double)screen.Height }));
+                        Deliver(JsonSerializer.Serialize(new { type="tap",click=++clickNumber,
+                            x=(point.X-area.Left)/(double)area.Width,y=(point.Y-area.Top)/(double)area.Height }));
                     }
                 }
             }
             else dragOrigin=null;
             if(!down)dragOrigin=null;
-            if(!hit||!down||blocked||!screen.Contains(point))inkStart=null;
+            if(!available||!down||pointerScreen!=area)inkStart=null;
             pressed=down;
             if (now < nextScan) return;
             nextScan=now+620;
@@ -558,16 +572,30 @@ internal sealed class Wallpaper : Form
                 nextAttach=now+2000;
                 var newer=Shell.Locate();
                 if (Screen.PrimaryScreen is not { } primary || !Shell.Attach(Handle,newer,primary.Bounds))return;
-                screen=primary.Bounds;desktop=newer;lastLayout=null;
+                CloseOutputs();screen=primary.Bounds;desktop=newer;lastLayout=null;displayInfo="";
             }
             bool covered=Shell.Covered(screen,Handle);
             if (blocked != covered) { blocked=covered;State(); }
-            if (scanning || blocked && editorCore==null) return;
+            SyncDisplays(false);
+            bool visible=!blocked||editorCore!=null;
+            foreach(var display in outputs.Values){
+                bool hidden=Shell.Covered(display.Area,display.Handle);
+                if(hidden!=display.Covered){
+                    display.Covered=hidden;display.SetState(pause.Checked,eco.Checked);
+                }
+                visible|=!display.Covered;
+            }
+            if(scanning||!visible)return;
             scanning=true;
             try
             {
-                string json = await Task.Run(() => JsonSerializer.Serialize(new { type="layout", icons=Shell.ReadPositions(desktop.List,screen) }));
-                if (!stopping && json!=lastLayout) { Send(json);editorCore?.PostWebMessageAsJson(json);lastLayout=json; }
+                var list=desktop.List;
+                var positions=await Task.Run(()=>Shell.ReadPositions(list));
+                if(stopping||list!=desktop.List)return;
+                string ForScreen(Rectangle bounds)=>JsonSerializer.Serialize(new { type="layout", icons=Shell.Normalize(positions,bounds) });
+                string json=ForScreen(screen);
+                if (json!=lastLayout) { Send(json);editorCore?.PostWebMessageAsJson(json);lastLayout=json; }
+                foreach(var display in outputs.Values)if(!display.Covered)display.Icons(ForScreen(display.Area));
             }
             catch (System.Windows.Automation.ElementNotAvailableException) { /* Explorer is rearranging icons. */ }
             catch (System.Runtime.InteropServices.COMException) { /* Retry on the next scan. */ }

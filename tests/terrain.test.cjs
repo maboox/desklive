@@ -564,3 +564,24 @@ test('automatic playback observes repeat modes and shuffle walks the queue witho
   assert.equal(queueStep(['z'],'z',1,true,true,'all',[]),'z');
   assert.equal(queueStep([],'z',1,true,true,'all',[]),'');
 });
+
+test('display choices are opt-in, bounded and do not enter Workshop codes',()=>{
+  const run=new Function(lifeScript+`;let islands=false,season='plumeria',drift='match';
+    world=worldOptions({multi:true,monitors:[3,-1,-2,99,-3,null,1.3,13],fpsCap:45,bed:'sea',dusk:21,stageDays:7});
+    theme=1;return {world,worldOptions,cleanShelf,code:lookCode()}`)();
+  assert.deepEqual(run.world.monitors,[3,-1,-2,-1,-1,-1,-1,13]);
+  assert.equal(run.worldOptions().multi,false);
+  const look=JSON.parse(atob(run.code.slice(4)));
+  for(const key of ['monitors','multi','bed','stageDays','dusk','shelf','fpsCap'])assert.ok(!(key in look));
+  assert.deepEqual(run.cleanShelf([{title:'  باران ',code:run.code,path:'test'},null,{title:'bad',code:'DL1.e30='}]),[{title:'باران',code:run.code}]);
+  assert.equal(run.cleanShelf(Array(15).fill({title:'OK',code:run.code})).length,12);
+});
+test('custom daylight, independent sound, growth timing and FPS overrides',()=>{
+  const check=new Function(lifeScript+`;let rate=60,panel={hidden:true};
+    world=worldOptions({growZen:true,zenSince:50,stageDays:7,light:'auto',dawn:8,dusk:20,fpsCap:30,bed:'rain'},65);
+    localDay=65;theme=13;
+    const a=[gardenAge(),soundKey(),lightAt(world.light,8,world.dawn,world.dusk)[0],limitRate()];
+    world.performance='eco';a.push(limitRate());world.performance='full';world.fpsCap=45;
+    a.push(limitRate());rate=30;a.push(limitRate());return a;`);
+  assert.deepEqual(check(),[2,'rain',1,30,24,45,30]);
+});

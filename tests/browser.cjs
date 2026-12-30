@@ -246,6 +246,18 @@ const assert = require('node:assert/strict');
     assert.ok(await page.evaluate(()=>synth&&mixKey==='rail'&&voices.length===3&&world.volume===1),'ambient graph');
     await page.keyboard.press('Home');
     assert.ok(await page.evaluate(()=>!world.volume&&!mixKey),'muting releases the sound timer');
+    await page.selectOption('#bed','rain');
+    await page.selectOption('#lighting','auto');
+    await page.selectOption('#dawn','8');await page.selectOption('#dusk','20');
+    await page.selectOption('#stageDays','7');await page.selectOption('#fpsCap','30');
+    await page.fill('#lookTitle','باغ من');await page.click('#keepLook');
+    assert.ok(await page.evaluate(()=>world.dawn===8&&world.dusk===20&&world.stageDays===7&&limitRate()===30&&
+        !el('lightHours').hidden&&soundKey()==='rain'&&world.shelf.length===1));
+    await page.selectOption('#lighting','night');
+    await page.click('#shelf .restore');
+    assert.equal(await page.inputValue('#lighting'),'auto');
+    await page.click('#shelf .remove');
+    assert.equal(await page.locator('#shelf button').count(),0);
     await page.selectOption('#lighting','sunset');await page.selectOption('#efficiency','eco');
     assert.ok(await page.evaluate(()=>{
       if(!settings().world.growRail||settings().world.light!=='sunset'||limitRate()!==24)return false;
@@ -357,6 +369,15 @@ const assert = require('node:assert/strict');
       send({type:'settings',index:1,layout:1,widgets:[]});
       return notice.op==='stop';
     }),'native tap and auto-advance use only playlist keys');
+    await page.goto(url+'?desktop=1&satellite=1');
+    await page.waitForFunction(()=>window.notice?.type==='ready');
+    assert.ok(await page.evaluate(()=>{
+      const send=data=>chrome.webview.dispatchEvent(new MessageEvent('message',{data}));
+      send({type:'settings',index:7,world:{volume:88},widgets:[{kind:'music'},{kind:'note',memo:'private'}]});
+      send({type:'layout',icons:[[.12,.2,.04,.05]]});
+      send({type:'ink',begin:true,sx:.59,sy:.65,x:.64,y:.70});
+      return satellite&&theme===7&&items.length===1&&widgets.length===0&&world.volume===0&&!synth&&scene.paths.some(p=>p.manual);
+    }),'extended desktop has its own gestures and icons without private widgets or duplicate audio');
     await page.goto(url+'?editor=1&aspect=2');
     await page.waitForFunction(()=>window.notice?.type==='ready');
     await page.evaluate(()=>{
@@ -372,12 +393,19 @@ const assert = require('node:assert/strict');
     await page.click('[data-kind=date]');
     await page.selectOption('#persian',{index:1});
     await page.click('[data-tab=prefs]');await page.check('#daily');await page.check('#startup');
+    await page.evaluate(()=>chrome.webview.dispatchEvent(new MessageEvent('message',{data:{type:'displays',sizes:[[1200,1920],[2560,1440]]}})));
+    await page.check('#multi');
+    const screens=page.locator('#displayRows select');
+    assert.equal(await screens.count(),2);
+    await screens.nth(1).selectOption('-2');
+    await screens.first().selectOption('10');
+    assert.deepEqual(await page.evaluate(()=>settings().world.monitors),[10,-2]);
     await page.click('#checkUpdate');
     assert.ok(await page.evaluate(()=>notice.type==='update'&&Object.keys(notice).length===1));
     await page.evaluate(()=>chrome.webview.dispatchEvent(new MessageEvent('message',{data:{type:'updateStatus',label:'Checking',done:false}})));
     assert.ok(await page.isDisabled('#checkUpdate'));
     await page.click('#save');
-    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.season==="sakura" && notice.drift==="maple" && notice.widgets[0].persian && notice.daily && notice.startup));
+    assert.ok(await page.evaluate(()=>W===2000 && notice.type==='settings' && notice.index===0 && notice.view===1 && notice.season==="sakura" && notice.drift==="maple" && notice.widgets[0].persian && notice.daily && notice.startup && notice.world.multi && notice.world.monitors[0]===10));
     // The Mac host sends messages through WKWebView without Chrome APIs.
     await page.addInitScript(()=>{
       window.deskliveOptions='desktop=1';

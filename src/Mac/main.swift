@@ -6,6 +6,19 @@ import ServiceManagement
 
 typealias Message = [String:Any]
 
+// Finder and CGEvent measure from the top left of the primary screen.
+func desktopArea(_ frame:CGRect,_ top:CGFloat)->CGRect {
+    CGRect(x:frame.minX,y:top-frame.maxY,width:frame.width,height:frame.height)
+}
+func screenIcons(_ points:[[Double]],_ area:CGRect)->[[Double]] {
+    let w=Double(area.width),h=Double(area.height)
+    return points.compactMap { p -> [Double]? in
+        let x=p[0]-Double(area.minX),y=p[1]-Double(area.minY)
+        guard x+38>0,y+50>0,x-38<w,y-30<h else {return nil}
+        return [(x-38)/w,(y-30)/h,76/w,80/h]
+    }
+}
+
 final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate, AVAudioPlayerDelegate {
     private let testing=CommandLine.arguments.contains("--test-wallpaper")
     private var item: NSStatusItem!
@@ -138,6 +151,82 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         default: break
         }
     }
+    private final class Output {
+        let window:NSWindow
+        let web:WKWebView
+        let area:CGRect
+        var scene:Int
+        var icons=[[Double]]()
+        init(_ window:NSWindow,_ web:WKWebView,_ area:CGRect,_ scene:Int){
+            self.window=window;self.web=web;self.area=area;self.scene=scene
+        }
+    }
+    private var outputs=[Output]()
+    private var startView:WKWebView?
+    private var displayInfo:Message {
+        let sizes=orderedScreens().map{[Int($0.frame.width),Int($0.frame.height)]}
+        return ["type":"displays","sizes":sizes]
+    }
+    private func orderedScreens()->[NSScreen] {
+        Array(NSScreen.screens.dropFirst()).sorted {
+            if $0.frame.minX==$1.frame.minX {return $0.frame.maxY>$1.frame.maxY}
+            return $0.frame.minX<$1.frame.minX
+        }
+    }
+    private func outputConfig(_ display:Output)->Message {
+        var cfg=publicSettings
+        cfg["widgets"]=[Message]()
+        cfg["photo"]=""
+        cfg["index"]=display.scene
+        return cfg
+    }
+    private func syncScreens(rebuild:Bool=false){
+        guard !testing,let first=NSScreen.screens.first,wall != nil else {return}
+        let options=settings["world"] as? Message
+        let multi=options?["multi"] as? Bool==true
+        let choices=options?["monitors"] as? [Int] ?? []
+        var previous=outputs
+        outputs=[]
+        for (i,s) in orderedScreens().enumerated() where multi {
+            let choice=i<choices.count ? choices[i] : -1
+            if choice == -2 {continue}
+            let idx=(0...13).contains(choice) ? choice : (settings["index"] as? Int ?? 0)
+            let area=desktopArea(s.frame,first.frame.maxY)
+            if !rebuild,let j=previous.firstIndex(where:{$0.area==area}){
+                let found=previous.remove(at:j)
+                found.scene=idx
+                outputs.append(found)
+                send(found.web,outputConfig(found))
+                continue
+            }
+            let window=NSWindow(contentRect:s.frame,styleMask:.borderless,backing:.buffered,defer:false)
+            window.level=wall.level
+            window.collectionBehavior=wall.collectionBehavior
+            window.ignoresMouseEvents=true;window.hasShadow=false;window.isReleasedWhenClosed=false
+            let display=Output(window,makeView(window,editing:false,satellite:true),area,idx)
+            outputs.append(display)
+            window.orderFrontRegardless()
+        }
+        for old in previous {
+            old.web.configuration.userContentController.removeScriptMessageHandler(forName:"desklive")
+            old.web.stopLoading();old.window.close()
+        }
+        start=nil;startView=nil
+        send(inspector,displayInfo)
+        readIcons()
+    }
+    private func route(_ points:[[Double]]) {
+        guard let first=NSScreen.screens.first else {return}
+        layout(screenIcons(points,desktopArea(first.frame,first.frame.maxY)))
+        for display in outputs {
+            let icons=screenIcons(points,display.area)
+            if display.icons != icons {
+                display.icons=icons
+                send(display.web,["type":"layout","icons":icons])
+            }
+        }
+    }
+
     private var day: Int {
         let c = Calendar.current.dateComponents([.year,.month,.day],from:Date())
         var utc = Calendar.current
@@ -161,7 +250,9 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         web?.callAsyncJavaScript("window.deskliveReceive(value)",arguments:["value":message],in:nil,in:.page,completionHandler:nil)
     }
     private func state() {
-        send(canvas,["type":"state","paused":paused,"fps":eco ? 30 : 60])
+        let value:Message=["type":"state","paused":paused,"fps":eco ? 30 : 60]
+        send(canvas,value)
+        for display in outputs {send(display.web,value)}
     }
     private func menu() {
         let list = NSMenu()
@@ -185,7 +276,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     @objc func toggleRate(){ eco.toggle(); state(); menu() }
     @objc func toggleFinder(){
         finder.toggle();menu()
-        if finder { readIcons() } else { layout([]) }
+        if finder { readIcons() } else { route([]) }
     }
     private func layout(_ icons:[[Double]]) {
         guard icons != last else { return }
@@ -194,9 +285,8 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     // Ask only for positions. No file names or paths enter the renderer.
     private func readIcons() {
-        guard finder, !polling, let screen=NSScreen.screens.first else {return}
+        guard finder, !polling else {return}
         polling=true
-        let size=screen.frame.size
         DispatchQueue.global(qos:.utility).async {
             let job=Process(), pipe=Pipe()
             job.executableURL=URL(fileURLWithPath:"/usr/bin/osascript")
@@ -212,30 +302,28 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 let pos=String(decoding:data,as:UTF8.self).split(separator:",").compactMap{Double($0.trimmingCharacters(in:.whitespacesAndNewlines))}
                 for k in stride(from:0,to:pos.count-1,by:2) {
                     let x=pos[k], y=pos[k+1]
-                    if x>=0 && y>=0 && x<size.width && y<size.height {
-                        icons.append([(x-38)/size.width,(y-30)/size.height,76/size.width,80/size.height])
-                    }
+                    if x.isFinite && y.isFinite {icons.append([x,y])}
                 }
             } catch {}
             let answer=icons.sorted{$0[1]==$1[1] ? $0[0]<$1[0] : $0[1]<$1[1]}, success=ok
             DispatchQueue.main.async {
                 self.polling=false
                 guard self.finder else {return}
-                if success { self.layout(answer) }
+                if success { self.route(answer) }
                 else {
-                    self.finder=false;self.layout([]);self.menu()
+                    self.finder=false;self.route([]);self.menu()
                     self.notice("Could not read icon positions. Check Automation permission for Finder, then choose Follow Finder icons again. Wallpapers still work without it.")
                 }
             }
         }
     }
-    private func makeView(_ window:NSWindow, editing:Bool)->WKWebView {
+    private func makeView(_ window:NSWindow, editing:Bool,satellite:Bool=false)->WKWebView {
         let config=WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback=[]
         let scripts=config.userContentController
         scripts.add(self,name:"desklive")
         let size=wall.frame.size
-        let options=editing ? "editor=1&aspect=\(size.width/size.height)" : "desktop=1"
+        let options=editing ? "editor=1&aspect=\(size.width/size.height)" : (satellite ? "desktop=1&satellite=1" : "desktop=1")
         scripts.addUserScript(WKUserScript(source:"window.deskliveOptions='\(options)'",injectionTime:.atDocumentStart,forMainFrameOnly:true))
         let web=WKWebView(frame:window.contentView!.bounds,configuration:config)
         web.autoresizingMask=[.width,.height]
@@ -255,6 +343,15 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guard message.frameInfo.isMainFrame,let web=message.webView, let data=message.body as? Message,
               let kind=data["type"] as? String else { return }
         let editing=web===inspector
+        if !editing && web !== canvas {
+            guard let display=outputs.first(where:{$0.web===web}) else {return}
+            if kind=="ready" {
+                send(web,outputConfig(display))
+                send(web,["type":"layout","icons":display.icons])
+                send(web,["type":"state","paused":paused,"fps":eco ? 30 : 60])
+            }else if kind=="error" {display.window.orderOut(nil)}
+            return
+        }
         switch kind {
         case "ready":
             if testing {
@@ -293,6 +390,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             settings["startup"]=SMAppService.mainApp.status == .enabled
             if editing {send(web,["type":"fonts","names":NSFontManager.shared.availableFontFamilies.sorted()])}
             send(web,publicSettings)
+            if editing {send(web,displayInfo)}
             if !last.isEmpty {send(web,["type":"layout","icons":last])}
             if !editing {state()}
         case "pickSongs" where editing: pickSongs(web)
@@ -307,7 +405,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 var cfg=data
                 cfg["audioFiles"]=keepSongs(widgets)
                 cfg["day"]=day
-                try save(cfg);send(canvas,publicSettings);studio?.close()
+                try save(cfg);send(canvas,publicSettings);studio?.close();syncScreens()
             } catch {notice("Could not apply settings. Check Login Items in System Settings. "+error.localizedDescription)}
         case "cancel" where editing: studio?.close()
         case "workshop" where editing:
@@ -348,13 +446,13 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private func tick(){
         if studio==nil,settings["daily"] as? Bool==true,let d=settings["day"] as? Int,d<day,let idx=settings["index"] as? Int {
             var next=settings;next["index"]=(idx+day-d)%14;next["day"]=day
-            try? save(next); send(canvas,publicSettings)
+            try? save(next); send(canvas,publicSettings);syncScreens()
         }
         if !paused { readIcons() }
     }
     func applicationDidChangeScreenParameters(_ notification:Notification) {
         guard !testing else {return}
-        if let screen=NSScreen.screens.first {wall?.setFrame(screen.frame,display:true);readIcons()}
+        if let screen=NSScreen.screens.first {wall?.setFrame(screen.frame,display:true);syncScreens(rebuild:true)}
     }
     // A Finder desktop gesture must start outside all ordinary windows.
     private func desktopPoint(_ p:CGPoint)->Bool {
@@ -369,19 +467,25 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private func pointer(_ e:NSEvent) {
         guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier=="com.apple.finder",
               let p=e.cgEvent?.location else {start=nil;return}
-        let size=wall.frame.size,x=p.x/size.width,y=p.y/size.height
-        guard x>=0,x<=1,y>=0,y<=1 else {start=nil;return}
+        guard let first=NSScreen.screens.first else {return}
+        let output=outputs.first(where:{$0.area.contains(p)})
+        let target:WKWebView=output?.web ?? canvas
+        let area=output?.area ?? desktopArea(first.frame,first.frame.maxY)
+        let x=(p.x-area.minX)/area.width,y=(p.y-area.minY)/area.height
+        guard area.contains(p) else {start=nil;return}
         if e.type == .leftMouseDown {
-            start=desktopPoint(p) ? p : nil;drawing=false;return
+            start=desktopPoint(p) ? p : nil;startView=target;drawing=false;return
         }
-        guard let origin=start else {return}
+        guard let origin=start,startView===target else {start=nil;return}
         let distance=hypot(origin.x-p.x,origin.y-p.y)
+        let idx=output?.scene ?? (settings["index"] as? Int ?? -1)
         if e.type == .leftMouseUp {
-            if !drawing && distance<5 && desktopPoint(p) {send(canvas,["type":"tap","x":x,"y":y])}
-            start=nil
-        } else if !paused,[7,12,13].contains(settings["index"] as? Int ?? -1) && distance>4 && e.timestamp-lastMove>0.012 {
+            if !drawing && distance<5 && desktopPoint(p) {send(target,["type":"tap","x":x,"y":y])}
+            start=nil;startView=nil
+        } else if !paused,[7,12,13].contains(idx) && distance>4 && e.timestamp-lastMove>0.012 {
             lastMove=e.timestamp
-            send(canvas,["type":"ink","x":x,"y":y,"begin":!drawing,"sx":origin.x/size.width,"sy":origin.y/size.height])
+            send(target,["type":"ink","x":x,"y":y,"begin":!drawing,
+                         "sx":(origin.x-area.minX)/area.width,"sy":(origin.y-area.minY)/area.height])
             drawing=true
         }
     }
@@ -403,6 +507,7 @@ final class Desklive: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             return
         }
         wall.orderFrontRegardless()
+        syncScreens()
         monitor=NSEvent.addGlobalMonitorForEvents(matching:[.leftMouseDown,.leftMouseDragged,.leftMouseUp]){[weak self] e in self?.pointer(e)}
         Timer.scheduledTimer(withTimeInterval:3.0,repeats:true){[weak self] _ in self?.tick()}
         tick()
@@ -414,7 +519,10 @@ if CommandLine.arguments.contains("--check") {
     let path=Bundle.main.url(forResource:"index",withExtension:"html")!
     let html=try String(contentsOf:path,encoding:.utf8)
     guard html.contains("deskliveReceive"),html.contains("data:image/jpeg;base64,"),html.contains("function koiGarden") else {exit(2)}
-    print("Verified local Studio, gallery, desktop bridge and themes")
+    let above=desktopArea(CGRect(x:-1200,y:1080,width:1200,height:840),1080)
+    let icons=screenIcons([[-562,-390],[150,500]],above)
+    guard above.minY == -840, icons.count==1, icons[0][0]==0.5, icons[0][1]==0.5 else {exit(3)}
+    print("Verified local Studio, gallery, multi-display coordinates and themes")
     exit(0)
 }
 let app=NSApplication.shared

@@ -46,8 +46,73 @@ function openWorkshop(i){
   if(native)native.postMessage({type:'workshop',share:i===1});
   else window.open(workshopLinks[i],'_blank','noopener,noreferrer');
 }
+// Only save bounded, validated visual presets. Titles are always plain text.
+function cleanShelf(entries){
+  if(!Array.isArray(entries))return [];
+  return entries.slice(0,12).filter(v=>typeof v?.title==='string'&&v.title.trim()&&readLook(v.code))
+    .map(v=>({title:v.title.trim().slice(0,40),code:v.code}));
+}
+function shelfControls(){
+  el('shelf').replaceChildren();
+  el('keepLook').disabled=world.shelf.length>=12;
+  for(const [i,entry] of world.shelf.entries()){
+    const row=document.createElement('div');row.className='row';
+    const load=document.createElement('button'),remove=document.createElement('button');
+    load.className='restore';load.dir='auto';load.textContent=entry.title;
+    load.onclick=()=>{const v=readLook(entry.code);if(v)previewLook(v)};
+    remove.className='remove';remove.textContent='Remove';
+    remove.setAttribute('aria-label','Remove '+entry.title);
+    remove.onclick=()=>{world.shelf.splice(i,1);shelfControls()};
+    row.append(load,remove);el('shelf').append(row);
+  }
+}
+let displaySizes=[];
+function displayControls(){
+  el('displays').hidden=!editor;
+  if(!editor)return;
+  el('multi').checked=world.multi;
+  el('screenHint').textContent=!displaySizes.length?'Connect another display in extended mode.':
+    world.multi?'Choose a scene for each extra display. Follow main includes scheduled changes.':'Only the main display is active.';
+  const group=el('displayRows');group.replaceChildren();
+  if(!world.multi)return;
+  displaySizes.slice(0,32).forEach(([w,h],i)=>{
+    const label=document.createElement('label'),name=document.createElement('span'),size=document.createElement('small');
+    size.textContent=w+' × '+h;
+    name.append('Display '+(i+2),size);
+    const input=document.createElement('select');
+    input.add(new Option('Follow main','-1'));input.add(new Option('Off','-2'));
+    for(const [n,opt] of Array.from(el('themePick').options).entries())input.add(new Option(opt.textContent,String(n)));
+    input.value=String(world.monitors[i]??-1);
+    input.onchange=()=>{
+      while(world.monitors.length<=i)world.monitors.push(-1);
+      world.monitors[i]=Number(input.value);
+    };
+    label.append(name,input);group.append(label);
+  });
+}
+function lifeControls(){
+  el('multi').onchange=e=>{world.multi=e.target.checked;displayControls()};
+  el('keepLook').onclick=()=>{
+    if(world.shelf.length>=12)return;
+    const title=el('lookTitle').value.trim().slice(0,40)||el('sceneName').textContent.slice(0,40);
+    world.shelf.unshift({title,code:lookCode()});
+    el('lookTitle').value='';shelfControls();
+  };
+  for(const id of ['dawn','dusk']){
+    for(let i=id==='dawn'?4:16;i<=(id==='dawn'?9:22);i++)
+      el(id).add(new Option(String(i).padStart(2,'0')+':00',String(i)));
+    el(id).onchange=e=>{world[id]=+e.target.value;applyLight();draw(0)};
+  }
+  for(const [key,name] of Object.entries(soundNames))el('bed').add(new Option(name,key));
+  el('bed').onchange=e=>{world.bed=e.target.value;el('soundName').textContent=soundNames[soundKey()];syncAudio(true)};
+  el('fpsCap').onchange=e=>{world.fpsCap=+e.target.value;resetPacing()};
+  el('stageDays').onchange=e=>{
+    world.stageDays=+e.target.value;syncAtmosphere();layout(true);draw(0);
+  };
+}
+
 function installAtmosphere(){
-  localDay=dayStamp();world=worldOptions({},localDay);
+  localDay=dayStamp();world=worldOptions({},localDay);lifeControls();
   for(const [name,index,light,values] of curatedLooks){
     const button=document.createElement('button');
     button.textContent=name;button.onclick=()=>previewLook({p:index>=5?index+1:index,light,counts:values});
@@ -97,7 +162,15 @@ function installAtmosphere(){
 }
 function applyLight(){
   const now=new Date(),h=now.getHours()+now.getMinutes()/60;
-  const [warm,dark]=lightAt(world.light,h);
+  const [warm,dark]=lightAt(world.light,h,world.dawn,world.dusk);
+  el('lightHours').hidden=world.light!=='auto';
+  if(!el('lightHours').hidden){
+    const sky=el('skyClock');
+    sky.style.setProperty('--a',world.dawn*100/24+'%');
+    sky.style.setProperty('--b',world.dusk*100/24+'%');
+    sky.firstElementChild.style.left=h*100/24+'%';
+    el('clockNote').textContent='Local time · '+now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  }
   lightLevel=dark+warm*.36;
   const node=el('tint');
   node.style.opacity=String(dark*(theme===12?.34:.61));
@@ -107,14 +180,23 @@ function applyLight(){
   el('sunlit').style.opacity=String(day?(1-Math.max(warm,dark))*(theme===12&&world.light==='auto'?.28:.055):0);
 }
 function syncAtmosphere(){
+  displayControls();shelfControls();
+  for(const k of ['dawn','dusk','fpsCap','bed','stageDays'])el(k).value=String(world[k]);
   el('lighting').value=world.light;
   el('mix').value=world.volume;el('mixLabel').textContent=world.volume?world.volume+'%':'Off';
   el('efficiency').value=world.performance;
   el('growth').hidden=![11,13].includes(theme);
+  el('growthTip').hidden=!el('growth').hidden;
   el('evolve').checked=theme===11?world.growRail:world.growZen;
   el('sprout').disabled=!el('evolve').checked;
-  el('growthStage').textContent=(el('evolve').checked?'Stage '+(1+gardenAge())+' of 4. ':'')+
-    (theme===11?'New chalets and wildflowers':'More blossoms around the moss')+' every two local calendar days. Reset restarts this scene.';
+  el('stageDays').disabled=!el('evolve').checked;
+  const age=gardenAge(),since=theme===11?world.railwaySince:world.zenSince;
+  const remaining=since+world.stageDays*(age+1)-localDay;
+  el('stages').hidden=!el('evolve').checked;
+  Array.from(el('stages').children).forEach((n,i)=>n.classList.toggle('grown',i<=age));
+  el('growthStage').textContent=el('evolve').checked?
+    'Stage '+(age+1)+' of 4. '+(age===3?'Fully grown.':remaining===1?'Next stage tomorrow.':'Next stage in '+remaining+' days.'):
+    (theme===11?'Add chalets and wildflowers':'Add blossoms around the moss')+' as local days pass.';
   el('soundName').textContent=soundNames[soundKey()];
   resetPacing();applyLight();syncAudio();
 }
@@ -127,7 +209,7 @@ function resetPacing(){
   windowMs=samples=streak=0;pace=60;due=0;
 }
 function limitRate(){
-  return Math.min(rate,world.performance==='eco'?24:world.performance==='full'?60:pace);
+  return Math.min(rate,world.fpsCap,world.performance==='eco'?24:world.performance==='full'?60:pace);
 }
 function recordFrame(ms){
   if(ms<1||ms>400)return;
@@ -136,7 +218,7 @@ function recordFrame(ms){
   const fps=1000*samples/windowMs,cap=limitRate();
   if(world.performance==='adaptive'){
     if(fps<cap*.78&&cap>24){pace=cap>45?45:cap>30?30:24;streak=0}
-    else if(fps>=cap*.94&&pace<rate){
+    else if(fps>=cap*.94&&pace<Math.min(rate,world.fpsCap)){
       if(++streak>=4){pace=pace>=45?60:pace>=30?45:30;streak=0}
     }else streak=0;
   }
@@ -148,7 +230,7 @@ function recordFrame(ms){
 // noise table. Stop the context when silent, never load audio over the network.
 const soundNames={sea:'Rolling surf',wind:'Leaves in the wind',paper:'Quiet room',town:'Distant traffic',
   pool:'Brook',rail:'Wheels on rails',rain:'Rain on glass',zen:'Bamboo in the breeze'};
-function soundKey(){return ['sea','wind','sea','wind','paper','town','paper','paper','paper','wind','pool','rail','rain','zen'][theme]}
+function soundKey(){return world.bed!=='auto'?world.bed:['sea','wind','sea','wind','paper','town','paper','paper','paper','wind','pool','rail','rain','zen'][theme]}
 let synth,master,mixKey,buffer,quietTimer,pulseTimer,voices=[];
 function hushAudio(){
   clearInterval(pulseTimer);clearTimeout(quietTimer);mixKey=null;

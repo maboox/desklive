@@ -128,7 +128,7 @@ internal static class Shell
 
     // Runs on an MTA worker thread. Cache only geometry and never request an
     // automation element name, file path, image, or file contents.
-    internal static double[][] ReadPositions(nint list, Rectangle bounds)
+    internal static System.Windows.Rect[] ReadPositions(nint list)
     {
         if (!IsWindowVisible(list)) return [];
         var root = AutomationElement.FromHandle(list);
@@ -137,10 +137,14 @@ internal static class Shell
         AutomationElementCollection nodes;
         using (request.Activate())
             nodes = root.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem));
-        var result = new List<double[]>();
-        foreach (AutomationElement node in nodes)
+        return nodes.Cast<AutomationElement>().Select(node=>node.Cached.BoundingRectangle).ToArray();
+    }
+
+    internal static double[][] Normalize(System.Windows.Rect[] positions,Rectangle bounds)
+    {
+        var result=new List<double[]>();
+        foreach(var r in positions)
         {
-            var r = node.Cached.BoundingRectangle;
             if (r.IsEmpty || r.Width <= 0 || r.Height <= 0 || r.Right <= bounds.Left || r.Bottom <= bounds.Top ||
                 r.Left >= bounds.Right || r.Top >= bounds.Bottom) continue;
             result.Add([(r.Left-bounds.Left)/bounds.Width, (r.Top-bounds.Top)/bounds.Height,

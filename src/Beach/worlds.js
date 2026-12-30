@@ -590,6 +590,11 @@ function worldOptions(value={},today=0){
   const origin=k=>Number.isSafeInteger(value[k])&&value[k]>0&&value[k]<=today?value[k]:today;
   return {light:one('light',['original','auto','day','sunset','night']),
     performance:one('performance',['adaptive','full','eco']),
+    fpsCap:one('fpsCap',[60,45,30,24]),stageDays:one('stageDays',[2,1,3,7]),
+    dawn:one('dawn',[6,4,5,7,8,9]),dusk:one('dusk',[18,16,17,19,20,21,22]),
+    bed:one('bed',['auto','sea','wind','paper','town','pool','rail','rain','zen']),
+    multi:value.multi===true,shelf:[],
+    monitors:Array.isArray(value.monitors)?value.monitors.slice(0,32).map(n=>Number.isInteger(n)&&n>=-2&&n<=13?n:-1):[],
     volume:Number.isFinite(value.volume)?clamp(Math.round(value.volume),0,100):0,
     railwaySince:origin('railwaySince'),zenSince:origin('zenSince'),
     growRail:value.growRail===true,growZen:value.growZen===true};
@@ -597,12 +602,12 @@ function worldOptions(value={},today=0){
 let world=worldOptions(),lightLevel=0,localDay=0;
 function gardenAge(index=theme){
   const origin=index===11&&world.growRail?world.railwaySince:index===13&&world.growZen?world.zenSince:null;
-  return origin===null?0:clamp(Math.floor((localDay-origin)/2),0,3);
+  return origin===null?0:clamp(Math.floor((localDay-origin)/world.stageDays),0,3);
 }
-function lightAt(mode,h){
+function lightAt(mode,h,dawn=6,dusk=18){
   if(mode==='auto'){
-    const d=Math.abs(12-h);
-    return [clamp(1-Math.abs(d-6)/1.9),clamp((d-5.8)/2.3)];
+    const toEdge=Math.min(h-dawn,dusk-h);
+    return [clamp(1-Math.abs(toEdge)/1.9),clamp((.2-toEdge)/2.3)];
   }
   return [+(mode==='sunset'),+(mode==='night')];
 }

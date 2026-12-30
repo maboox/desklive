@@ -10,7 +10,7 @@ Future scene proposals are on hold. Current work focuses on desktop functionalit
 | [Rainy Window](gallery/rain.jpg) | Drag a heart on the glass. Fresh mist gradually covers your drawing. |
 | [Zen Garden](gallery/zen.jpg) | Rake a path around the moss, then tap to draw circles in the sand. |
 
-Growth is optional and separate for the railway and garden. Each scene reaches its fourth stage six calendar days after you enable it. Changes use the device clock. No activity history is collected.
+Growth is optional and separate for the railway and garden. Each of the three steps takes 1, 2, 3 or 7 calendar days. The default is two. Changes use the device clock. No activity history is collected.
 
 ### Visual studies
 
@@ -47,7 +47,7 @@ The [NOCH valley layout](https://www.noch.com/easy-track-railway-route-kit-andre
 
 پیشنهادهای فازهای بعدی فعلاً متوقف شده‌اند. تمرکز فعلی روی امکانات کاربردی برنامه است.
 
-**فاز اول در نسخهٔ ۰٫۱۲** شامل قطار مینیاتوری، پنجرهٔ بارانی و باغ ذن است. در قطار و باغ ذن می‌توانید رشد تدریجی را جداگانه روشن کنید. هر تم شش روز بعد از فعال‌سازی به مرحلهٔ چهارم می‌رسد. برنامه برای این کار از ساعت دستگاه استفاده می‌کند و سابقهٔ فعالیت شما را ثبت نمی‌کند.
+**فاز اول در نسخهٔ ۰٫۱۲** شامل قطار مینیاتوری، پنجرهٔ بارانی و باغ ذن است. در قطار و باغ ذن می‌توانید رشد تدریجی را جداگانه روشن کنید. رسیدن به هر مرحله به انتخاب شما ۱، ۲، ۳ یا ۷ روز طول می‌کشد. برنامه برای این کار از ساعت دستگاه استفاده می‌کند و سابقهٔ فعالیت شما را ثبت نمی‌کند.
 
 **پیشنهاد فاز دوم** روی حرکت و شبیه‌سازی تمرکز دارد و شامل کارگاه ساختمانی، جاذبه، دنیای اسباب‌بازی، رنگ مایع، مدار الکترونیکی، انبار و فرودگاه می‌شود.
 
