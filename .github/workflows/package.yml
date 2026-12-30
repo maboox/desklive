@@ -7,7 +7,9 @@ on:
         default: false
 jobs:
   macos:
-    runs-on: macos-15-intel
+    # A release retry can verify an already staged universal build on Linux.
+    # No Mac build is skipped on normal commits or pull requests.
+    runs-on: ${{ inputs.publish && github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[verify staged Mac]') && 'ubuntu-24.04' || 'macos-15-intel' }}
     timeout-minutes: 12
     outputs:
       digest: ${{ steps.draft.outputs.digest }}
@@ -15,15 +17,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 8
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: runner.os == 'macOS'
         with:
           node-version: '22'
       - name: Prepare offline wallpaper engine
+        if: runner.os == 'macOS'
         run: |
           npm install --no-save --ignore-scripts "@resvg/resvg-js@2.6.2" jpeg-js@0.4.4 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
           node tools/prepare.cjs
       - name: Compile and verify both Mac architectures
+        if: runner.os == 'macOS'
         run: bash tools/macos.sh
 
       - name: Stage the verified universal application for the paired release
@@ -33,7 +38,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' src/Mac/Info.plist)
+          version=$(python3 -c 'import plistlib; print(plistlib.load(open("src/Mac/Info.plist", "rb"))["CFBundleShortVersionString"])')
           tag="v$version"
           test "$(git log -1 --pretty=%s | cut -d' ' -f1-2)" = "Release $tag"
           file=Desklive-macOS-universal.zip
@@ -42,9 +47,12 @@ jobs:
           endpoint="repos/$GITHUB_REPOSITORY/releases"
           draft=$(gh api "$endpoint?per_page=50" | jq -c --arg tag "$tag" '.[] | select(.tag_name==$tag)')
           if [[ -z "$draft" ]]; then
+            test "$RUNNER_OS" = macOS
             gh release create "$tag" "$file" --draft --target "$GITHUB_SHA" --title "Desklive $version · Windows and macOS" --notes-file docs/RELEASE.md
           else
-            parent=$(git rev-parse HEAD^)
+            parent=$(jq -r '.target_commitish' <<< "$draft")
+            [[ "$parent" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$parent" HEAD
             test "$(git log -1 --pretty=%s "$parent" | cut -d' ' -f1-2)" = "Release $tag"
             git diff --quiet "$parent" HEAD -- . ':(exclude)src/*.cs' ':(exclude).github/workflows/package.yml'
             jq -e --arg p "$parent" --arg zip "$file" '
@@ -55,9 +63,11 @@ jobs:
             id=$(jq -r '.id' <<< "$draft")
             digest=$(jq -r '.assets[0].digest' <<< "$draft")
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            mkdir -p verified
             gh release download "$tag" --pattern "$file" --dir verified
             test "$digest" = "sha256:$(shasum -a 256 "verified/$file" | cut -d' ' -f1)"
-            gh api -X PATCH "$endpoint/$id" -f target_commitish="$GITHUB_SHA" --silent
+            echo "Verified $tag universal archive from $parent against $digest"
+            gh api -X PATCH "$endpoint/$id" -f target_commitish="$GITHUB_SHA" -F draft=true --silent
             file="verified/$file"
           fi
           echo "digest=$(shasum -a 256 "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
