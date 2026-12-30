@@ -361,7 +361,7 @@ function rainy(c,w,icons,canvas,scale){
     m.save();m.scale(scale,scale);m.globalCompositeOperation='destination-out';m.lineCap='round';
     if(p)stroke(m,'#000',69,p.x,p.y,x,y);
     oval(m,x,y,35,35,'#000');m.restore();
-    marks.push({x,y,age:0});if(marks.length>128)marks.shift();
+    marks.push({x,y,age:0,begin});if(marks.length>320)marks.shift();
     for(const a of beads)if((a.x-x)**2+(a.y-y)**2<45**2){a.y=-r()*87;a.x=w*r()}
     dirty=true;
   }
@@ -370,8 +370,20 @@ function rainy(c,w,icons,canvas,scale){
     advance(dt,t){
       if(!dt)return;
       if(dirty&&(restore+=dt)>.1){
-        m.globalAlpha=1-Math.exp(-restore*.36);m.drawImage(dew,0,0);m.globalAlpha=1;restore=0;
-        if(!marks.length){m.clearRect(0,0,mist.width,mist.height);m.drawImage(dew,0,0);dirty=false}
+        // Restore untouched pixels exactly. Alpha-compositing more dew over
+        // existing pixels would progressively fog the whole window after a wipe.
+        m.clearRect(0,0,mist.width,mist.height);m.drawImage(dew,0,0);
+        restore=0;dirty=marks.length>0;
+        m.save();m.scale(scale,scale);m.lineCap=m.lineJoin='round';
+        m.globalCompositeOperation='destination-out';m.strokeStyle='#000';m.lineWidth=70;
+        for(let i=0;i<marks.length;){
+          const p=marks[i++];m.beginPath();m.moveTo(p.x,p.y);m.lineTo(p.x+.01,p.y);
+          while(i<marks.length&&!marks[i].begin&&marks[i].age>p.age-.36){
+            const q=marks[i++];m.lineTo(q.x,q.y);
+          }
+          m.globalAlpha=(1-p.age/11)**2;m.stroke();
+        }
+        m.restore();
       }
       for(const p of marks)p.age+=dt;
       while(marks[0]?.age>11)marks.shift();

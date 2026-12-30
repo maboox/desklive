@@ -64,14 +64,14 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.56.1 jpeg-js@0.4.4 esbuild@0.25.9 chess.js@1.4.0 adhan@4.4.3 "@fontsource/vazirmatn@5.3.1" "@fontsource/noto-naskh-arabic@5.3.1" "@fontsource/lalezar@5.3.1" "@fontsource/im-fell-english@5.3.1" "@fontsource/almendra-sc@5.3.1"
       - run: node tools/prepare.cjs
       - run: npx playwright install --with-deps chromium
-      - run: node tools/gallery.cjs
-      - name: Save only the ten synthetic desktop screenshots
+      - run: node tools/gallery.cjs --life
+      - name: Save only the four synthetic desktop screenshots
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p docs/gallery
-          for name in city ink balls maze pond meadow railway rain zen scenes; do
+          for name in railway rain zen scenes; do
             test "$(file -b --mime-type gallery/$name.jpg)" = image/jpeg
             cp "gallery/$name.jpg" "docs/gallery/$name.jpg"
             git add -- "docs/gallery/$name.jpg"

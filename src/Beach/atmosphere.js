@@ -104,10 +104,11 @@ function applyLight(){
   const [warm,dark]=lightAt(world.light,h);
   lightLevel=dark+warm*.36;
   const node=el('tint');
-  node.style.opacity=String(Math.max(warm*.51,dark*(theme===12?.34:.61)));
-  node.style.background=warm>dark?'linear-gradient(145deg,#ffa74a92,#da504783,#4e2c6e)':
-    'linear-gradient(147deg,#1d346a,#101942 58%,#070d26)';
-  el('sunlit').style.opacity=String(theme===12&&world.light==='auto'?(1-Math.max(warm,dark))*.28:0);
+  node.style.opacity=String(dark*(theme===12?.34:.61));
+  node.style.background='linear-gradient(147deg,#1d346a,#101942 58%,#070d26)';
+  el('golden').style.opacity=String(warm*.51);
+  const day=world.light==='auto'||world.light==='day';
+  el('sunlit').style.opacity=String(day?(1-Math.max(warm,dark))*(theme===12&&world.light==='auto'?.28:.055):0);
 }
 function syncAtmosphere(){
   el('lighting').value=world.light;el('cat').checked=world.pet;
