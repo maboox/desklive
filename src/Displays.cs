@@ -81,12 +81,13 @@ internal sealed partial class Wallpaper
 
     private sealed class DisplaySurface : Form
     {
-        internal readonly Rectangle Area;
+        internal Rectangle Area { get; }
         private readonly Shell.Desktop desktop;
         private readonly CoreWebView2Environment environment;
         private readonly Action report;
         private readonly WebView2 view=new(){Dock=DockStyle.Fill};
         private bool loaded,failed;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         internal bool Covered { get; set; }
         internal int SceneIndex { get; private set; }
         private string config="",layout="",state="";

@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
@@ -36,8 +37,30 @@ jobs:
           tag="v$version"
           test "$(git log -1 --pretty=%s | cut -d' ' -f1-2)" = "Release $tag"
           file=Desklive-macOS-universal.zip
+          # A Windows-only fix may immediately follow an interrupted paired
+          # release. Keep its tested Mac asset if the inputs have not changed.
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          draft=$(gh api "$endpoint?per_page=50" | jq -c --arg tag "$tag" '.[] | select(.tag_name==$tag)')
+          if [[ -z "$draft" ]]; then
+            gh release create "$tag" "$file" --draft --target "$GITHUB_SHA" --title "Desklive $version · Windows and macOS" --notes-file docs/RELEASE.md
+          else
+            parent=$(git rev-parse HEAD^)
+            test "$(git log -1 --pretty=%s "$parent" | cut -d' ' -f1-2)" = "Release $tag"
+            git diff --quiet "$parent" HEAD -- . ':(exclude)src/*.cs' ':(exclude).github/workflows/package.yml'
+            jq -e --arg p "$parent" --arg zip "$file" '
+              .draft and (.prerelease|not) and (.target_commitish==$p) and
+              .author.login=="github-actions[bot]" and (.assets|length)==1 and
+              .assets[0].name==$zip and .assets[0].uploader.login=="github-actions[bot]"
+            ' <<< "$draft" >/dev/null
+            id=$(jq -r '.id' <<< "$draft")
+            digest=$(jq -r '.assets[0].digest' <<< "$draft")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            gh release download "$tag" --pattern "$file" --dir verified
+            test "$digest" = "sha256:$(shasum -a 256 "verified/$file" | cut -d' ' -f1)"
+            gh api -X PATCH "$endpoint/$id" -f target_commitish="$GITHUB_SHA" --silent
+            file="verified/$file"
+          fi
           echo "digest=$(shasum -a 256 "$file" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          gh release create "$tag" "$file" --draft --target "$GITHUB_SHA" --title "Desklive $version · Windows and macOS" --notes-file docs/RELEASE.md
 
   windows:
     needs: macos
